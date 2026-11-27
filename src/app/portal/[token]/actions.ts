@@ -3,6 +3,14 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
+async function requirePortalProject(projectId: string, token: string) {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, portalToken: token },
+    select: { id: true },
+  });
+  if (!project) throw new Error("Client portal link is invalid");
+}
+
 export async function submitFeedback(
   projectId: string,
   token: string,
@@ -12,8 +20,17 @@ export async function submitFeedback(
   authorRole: "ARTIST" | "ENGINEER" = "ARTIST",
   authorName?: string
 ) {
+  await requirePortalProject(projectId, token);
   if (!content || !content.trim()) {
     throw new Error("Feedback content cannot be empty");
+  }
+
+  if (fileId) {
+    const file = await prisma.projectFile.findFirst({
+      where: { id: fileId, projectId, isPublic: true },
+      select: { id: true },
+    });
+    if (!file) throw new Error("File is not available in this portal");
   }
 
   await prisma.projectFeedback.create({
@@ -22,7 +39,7 @@ export async function submitFeedback(
       content: content.trim(),
       fileId: fileId || null,
       timestamp: typeof timestamp === "number" ? timestamp : null,
-      authorRole,
+      authorRole: "ARTIST",
       authorName: authorName?.trim() || null,
     },
   });
@@ -37,6 +54,7 @@ export async function approveMixForMastering(
   signerName: string,
   notes?: string
 ) {
+  await requirePortalProject(projectId, token);
   const normalizedSigner = signerName?.trim();
   if (!normalizedSigner) {
     throw new Error("Please enter your name to confirm mix approval");
@@ -80,6 +98,7 @@ export async function submitRating(
   rating: number,
   review?: string
 ) {
+  await requirePortalProject(projectId, token);
   if (typeof rating !== "number" || rating < 0 || rating > 5) {
     throw new Error("Rating must be a score between 0 and 5 stars");
   }
@@ -121,6 +140,7 @@ export async function submitPaymentNotice(
   reference?: string,
   paymentNotes?: string
 ) {
+  await requirePortalProject(projectId, token);
   const invoice = await prisma.projectInvoice.findUnique({
     where: { projectId },
   });

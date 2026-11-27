@@ -34,7 +34,7 @@ export default async function PortalInvoicePage({
     : [];
 
   return (
-    <div className="relative min-h-screen bg-background selection:bg-accent/30 selection:text-white">
+    <div data-client-portal className="relative min-h-screen bg-background selection:bg-accent/30 selection:text-white">
       <div className="mx-auto max-w-4xl space-y-12 px-6 py-24 relative z-10">
         <header className="space-y-6 text-center">
           <div className="flex justify-center">

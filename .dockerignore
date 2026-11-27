@@ -1,0 +1,16 @@
+.git
+.next*
+.node
+.pgdata
+.env*
+**/.env*
+node_modules
+npm_cache
+scratch
+*.sql
+*.log
+public/uploads
+data/post-images
+integrations/ig-dm-bot/data
+integrations/ig-dm-bot/logs
+deploy/*.env

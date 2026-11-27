@@ -1398,9 +1398,7 @@ export async function refreshLeadData(formData: FormData) {
 
   if (!lead) return;
 
-  const ingestUrl = process.env.NEXT_PUBLIC_APP_URL
-    ? `${process.env.NEXT_PUBLIC_APP_URL}/api/ingest`
-    : "http://localhost:3000/api/ingest";
+  const ingestUrl = `${process.env.INTERNAL_APP_URL || "http://localhost:3000"}/api/ingest`;
 
   const payload = {
     lead: { id: leadId, status: lead.status },

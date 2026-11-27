@@ -151,3 +151,12 @@ body::before {
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
+body:has(main > [data-client-portal]) > aside,
+body:has(main > [data-client-portal]) > nav {
+  display: none;
+}
+
+body:has(main > [data-client-portal]) > main {
+  padding-left: 0;
+  padding-bottom: 0;
+}

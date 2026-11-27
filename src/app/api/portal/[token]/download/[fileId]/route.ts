@@ -2,10 +2,11 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { join } from "path";
+import { join, basename } from "path";
 import { existsSync } from "fs";
 import { stat, readFile } from "fs/promises";
 import { getOrTranscodeAudio } from "@/lib/audio-transcode";
+import { getPortalFile } from "@/lib/portal-file-access";
 
 const UPLOADS_DIR = join(process.cwd(), "public", "uploads");
 
@@ -22,51 +23,10 @@ export async function GET(
     return NextResponse.json({ error: "Missing parameters" }, { status: 400 });
   }
 
-  const project = await prisma.project.findUnique({
-    where: { portalToken: token },
-    include: {
-      invoice: true,
-      files: {
-        where: { id: fileId },
-      },
-    },
-  });
-
-  if (!project || project.files.length === 0) {
-    return NextResponse.json({ error: "File or project not found" }, { status: 404 });
-  }
-
-  const file = project.files[0];
-
-  // Check Dual Gating for DELIVERABLES:
-  if (file.type === "DELIVERABLE") {
-    // Gate 1: Paywall enforcement
-    if (project.paywallDeliverables && project.invoice) {
-      const isPaid = Boolean(project.invoice.paidAt);
-      if (!isPaid && project.invoice.totalCents > 0) {
-        return NextResponse.json(
-          {
-            error: "Payment required. Final deliverables are locked behind an unpaid invoice.",
-            paywallLocked: true,
-            invoiceNumber: project.invoice.invoiceNumber,
-          },
-          { status: 403 }
-        );
-      }
-    }
-
-    // Gate 2: Mandatory Feedback / 0-5 Star Rating enforcement
-    const isRated = project.rating !== null && project.rating >= 0 && project.rating <= 5;
-    if (!isRated) {
-      return NextResponse.json(
-        {
-          error: "Mandatory rating and feedback required before accessing final deliverables.",
-          ratingLocked: true,
-        },
-        { status: 403 }
-      );
-    }
-  }
+  const access = await getPortalFile(token, fileId);
+  if (!access.file) return NextResponse.json({ error: access.error }, { status: access.status });
+  const file = access.file;
+  if (basename(file.key) !== file.key) return NextResponse.json({ error: "File not found" }, { status: 404 });
 
   const sourcePath = join(UPLOADS_DIR, file.key);
   if (!existsSync(sourcePath)) {

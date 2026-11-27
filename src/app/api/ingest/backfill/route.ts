@@ -17,7 +17,7 @@ export async function POST(request: Request) {
         console.log(`ℹ️ Backfilling ${artists.length} artists...`);
 
         const results = [];
-        const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+      const baseUrl = process.env.INTERNAL_APP_URL || "http://localhost:3000";
 
         for (let i = 0; i < artists.length; i++) {
             const artist = artists[i];

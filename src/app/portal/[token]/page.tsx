@@ -40,7 +40,7 @@ export default async function CustomerPortalPage({
     const unresolvedFeedbackCount = project.feedbacks.filter((fb) => !fb.resolved).length;
 
     return (
-        <div className="relative min-h-screen bg-background selection:bg-accent/30 selection:text-white">
+        <div data-client-portal className="relative min-h-screen bg-background selection:bg-accent/30 selection:text-white">
             <div className="mx-auto max-w-6xl space-y-16 px-6 py-20 relative z-10">
 
                 {/* Header */}
@@ -178,7 +178,7 @@ export default async function CustomerPortalPage({
                                                     </div>
                                                 </div>
                                                 <a
-                                                    href={`/api/uploads/${file.key}`}
+                                            href={`/api/portal/${token}/stream/${file.id}`}
                                                     download
                                                     className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-white/10 text-white/50 text-xs font-bold uppercase tracking-wider hover:bg-white/10 hover:text-white transition-all"
                                                 >
@@ -190,7 +190,7 @@ export default async function CustomerPortalPage({
                                             {/* AudioPlayer is rendered outside the anchor tag to allow scrubbing and comments */}
                                             {file.mimeType.startsWith("audio/") && (
                                                 <AudioPlayer
-                                                    fileUrl={`/api/uploads/${file.key}`}
+                                            fileUrl={`/api/portal/${token}/stream/${file.id}`}
                                                     fileId={file.id}
                                                     projectId={project.id}
                                                     token={token}

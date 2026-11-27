@@ -334,7 +334,7 @@ export default function DeliverablesDownloadHub({
                 {/* Audio Player is NOT nested inside an <a> tag! */}
                 {file.mimeType.startsWith("audio/") && (
                   <AudioPlayer
-                    fileUrl={`/api/uploads/${file.key}`}
+                    fileUrl={`/api/portal/${token}/stream/${file.id}`}
                     fileId={file.id}
                     projectId={projectId}
                     token={token}
