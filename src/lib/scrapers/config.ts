@@ -1,3 +1,6 @@
+export const VENUE_BATCH_SIZE = 4;
+export const VENUE_SEARCH_TIMEOUT_MS = 35_000;
+
 export type VenueSource = "do512" | "the-cut" | "far-out" | "closed";
 
 export const VENUES = [

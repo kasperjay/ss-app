@@ -35,7 +35,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
     ports:
-      - "${TAILSCALE_IP:?Set TAILSCALE_IP in .deploy.env}:3003:3000"
+      - "127.0.0.1:3003:3000"
     volumes:
       - ./data/uploads:/app/public/uploads
       - ./data/post-images:/app/data/post-images

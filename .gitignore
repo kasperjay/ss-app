@@ -59,6 +59,7 @@ full_chat_conversation.csv
 
 # Database dumps & persistent cluster data
 *.sql
+!/prisma/migrations/**/migration.sql
 .pgdata/
 
 /data/post-images/

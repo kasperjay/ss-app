@@ -4,6 +4,10 @@ An internal CRM and automation platform for managing artist leads, outreach, and
 
 ---
 
+## Maintained source and self-hosting
+
+Use this Git checkout for development and deploy committed source to core. The older `Documents\ss-app` folder predates the self-hosting work. See [deployment instructions](deploy/README.md) and the [December 2026 source reconciliation](docs/source-reconciliation-20261201.md) for paths, recovered changes, verification, and runtime-data boundaries.
+
 ## Architecture
 
 | Layer | Technology |

@@ -13,6 +13,7 @@ import { NeonButton } from "@/components/NeonButton";
 import { StatusPill } from "@/components/StatusPill";
 import { DynamicThemeShell } from "@/components/DynamicThemeShell";
 import { EditableArtistName } from "@/components/EditableArtistName";
+import { LOCATION_NOTE_PREFIX } from "@/lib/verified-home-base";
 import { EditableArtistLocation } from "@/components/EditableArtistLocation";
 import { EditableArtistGenre } from "@/components/EditableArtistGenre";
 import { EditableSpotifyProfile } from "@/components/EditableSpotifyProfile";
@@ -407,6 +408,12 @@ export default async function LeadDetailPage({ params, searchParams }: LeadDetai
     );
   };
 
+  const locationNote = lead.activities.find(
+    activity => activity.note?.startsWith(LOCATION_NOTE_PREFIX + lead.artist.location + " · "),
+  )?.note;
+  const source = locationNote?.split(" · ").at(-1);
+  const locationSource = source?.startsWith("https://") ? source : null;
+
   return (
     <DynamicThemeShell spotifyColor={spotifyColor} imageUrl={themeImageUrl} artistName={lead.artist.name} genre={lead.artist.genre} accentColors={accentColors}>
       <div className="relative min-h-screen pb-20 selection:bg-accent/30 selection:text-white">
@@ -461,6 +468,11 @@ export default async function LeadDetailPage({ params, searchParams }: LeadDetai
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-[0.25em] text-white/70 pt-1">
                     <EditableArtistLocation artistId={lead.artist.id} initialLocation={lead.artist.location} />
+                    {locationSource && (
+                      <a href={locationSource} target="_blank" rel="noopener noreferrer" className="normal-case tracking-normal underline underline-offset-2">
+                        Location source
+                      </a>
+                    )}
                     <span>•</span>
                     <EditableArtistGenre artistId={lead.artist.id} initialGenre={lead.artist.genre} />
                   </div>

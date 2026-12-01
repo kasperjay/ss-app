@@ -13,6 +13,7 @@
  * Stage 7: Homepage scrape   — meta tags + "based in" text
  */
 
+import { officialSiteHomeBase } from "./verified-home-base";
 import {
   parseLocationString,
   extractLocationFromText,
@@ -91,7 +92,7 @@ const fromRawFields = (raw: Record<string, unknown>): string | null => {
 // Stage 2 — IG Bio regex & extraction
 // ─────────────────────────────────────────────────────────────────────────────
 const fromBio = (bio: string, name?: string): string | null => {
-  const extracted = extractLocationFromText(bio, { artistName: name });
+  const extracted = extractLocationFromText(bio, { artistName: name, homeBaseOnly: true });
   return extracted ? extracted.formatted : null;
 };
 
@@ -124,8 +125,12 @@ const fromMusicBrainz = async (
       }>;
     };
 
-    const top = data.artists?.[0];
-    if (!top || (top.score ?? 0) < 70) return { location: null, genre: null };
+    const matches = (data.artists ?? []).filter(
+      (artist) => artist.name?.trim().toLowerCase() === name.trim().toLowerCase()
+        && (artist.score ?? 0) >= 90
+    );
+    if (matches.length !== 1) return { location: null, genre: null };
+    const [top] = matches;
 
     const beginArea = top["begin-area"]?.name;
     const area = top.area?.name;
@@ -167,15 +172,16 @@ const fromLastFm = async (
     if (!res.ok) return { location: null, genre: null, bio: null };
     const data = (await res.json()) as {
       artist?: {
+        name?: string;
         bio?: { summary?: string; content?: string };
         tags?: { tag?: Array<{ name: string }> };
         stats?: { listeners?: string };
       };
       error?: number;
     };
-    if (data.error || !data.artist) return { location: null, genre: null, bio: null };
+    if (data.error || data.artist?.name?.trim().toLowerCase() !== name.trim().toLowerCase()) return { location: null, genre: null, bio: null };
 
-    const artist = data.artist;
+    const artist = data.artist!;
 
     // Extract genre from tags
     const tags = artist.tags?.tag ?? [];
@@ -222,7 +228,7 @@ const fromDiscogs = async (
     };
 
     const top = searchData.results?.[0];
-    if (!top?.resource_url) return { location: null, genre: null, bio: null };
+    if (!top?.resource_url || top.title?.trim().toLowerCase() !== name.trim().toLowerCase()) return { location: null, genre: null, bio: null };
 
     // Fetch full artist record for profile bio
     const artistRes = await fetch(top.resource_url, {
@@ -276,40 +282,6 @@ const findHomepageViaGoogle = async (
 // ─────────────────────────────────────────────────────────────────────────────
 // Stage 7 — Homepage scrape
 // ─────────────────────────────────────────────────────────────────────────────
-const HOMEPAGE_PATTERNS: RegExp[] = [
-  /<meta[^>]+name=["']geo\.placename["'][^>]+content=["']([^"']+)["']/i,
-  /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']geo\.placename["']/i,
-  /\b(?:based\s+(?:in|out\s+of)|located\s+in|hometown)\s*[:\s]\s*([A-Za-z][^<,.\n]{2,50})/i,
-  /📍\s*([^\n<,•–]{2,50})/u,
-  /\b([A-Z][a-z]{2,},\s+[A-Z]{2})\b/,
-];
-
-const fromHomepage = async (url: string): Promise<string | null> => {
-  try {
-    const cleanUrl = url.startsWith("http") ? url : `https://${url}`;
-    const res = await fetch(cleanUrl, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-      },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return null;
-    const html = (await res.text()).substring(0, 60_000);
-
-    for (const re of HOMEPAGE_PATTERNS) {
-      const m = html.match(re);
-      if (m?.[1]) {
-        const loc = validLocation(stripHtml(m[1]));
-        if (loc) return loc;
-      }
-    }
-    return null;
-  } catch {
-    return null;
-  }
-};
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Main export: resolveArtistEnrichment
 // ─────────────────────────────────────────────────────────────────────────────
@@ -318,6 +290,16 @@ export const resolveArtistEnrichment = async (
 ): Promise<EnrichmentResult> => {
   const { name, bio, externalUrl, rawData, skipGoogle } = input;
   let location: string | null = null;
+  const hasCity = () => Boolean(parseLocationString(location)?.city);
+  const considerLocation = (candidate: string | null) => {
+    const current = parseLocationString(location);
+    const next = parseLocationString(candidate);
+    if (!location || (!current?.city && next?.city
+      && (!current?.country || current.country.toLowerCase() === next.country?.toLowerCase())
+      && (!current?.state || current.state === next.state))) {
+      location = candidate;
+    }
+  };
   let genre: string | null = null;
   let externalBio: string | null = null;
   let externalBioSource: EnrichmentResult["externalBioSource"] = null;
@@ -342,19 +324,19 @@ export const resolveArtistEnrichment = async (
   }
 
   // Stage 2 — IG bio regex
-  if (!location && bio) {
-    location = fromBio(bio, name);
+  if (!hasCity() && bio) {
+    considerLocation(fromBio(bio, name));
     if (location) console.log(`[enrich] Stage 2 (bio) → location: "${location}"`);
   }
 
   // Short-circuit: if location AND genre both set, done early
-  if (location && genre) return formatResult(location, genre);
+  if (hasCity() && genre) return formatResult(location, genre);
 
   // Stage 3 — MusicBrainz (rate limit: 1 req/sec)
   await new Promise((r) => setTimeout(r, 1100));
   const mb = await fromMusicBrainz(name);
-  if (!location && mb.location) {
-    location = mb.location;
+  if (!hasCity() && mb.location) {
+    considerLocation(mb.location);
     console.log(`[enrich] Stage 3 (MusicBrainz) → location: "${location}"`);
   }
   if (!genre && mb.genre) {
@@ -362,14 +344,14 @@ export const resolveArtistEnrichment = async (
     console.log(`[enrich] Stage 3 (MusicBrainz) → genre: "${genre}"`);
   }
 
-  if (location && genre) return formatResult(location, genre);
+  if (hasCity() && genre) return formatResult(location, genre);
 
   // Stage 4 — Last.fm
   const lastFmKey = process.env.LASTFM_API_KEY;
   if (lastFmKey) {
     const lastfm = await fromLastFm(name, lastFmKey);
-    if (!location && lastfm.location) {
-      location = lastfm.location;
+    if (!hasCity() && lastfm.location) {
+      considerLocation(lastfm.location);
       console.log(`[enrich] Stage 4 (Last.fm) → location: "${location}"`);
     }
     if (!genre && lastfm.genre) {
@@ -382,14 +364,14 @@ export const resolveArtistEnrichment = async (
     }
   }
 
-  if (location && genre) return formatResult(location, genre);
+  if (hasCity() && genre) return formatResult(location, genre);
 
   // Stage 5 — Discogs
   const discogsToken = process.env.DISCOGS_TOKEN;
   if (discogsToken) {
     const discogs = await fromDiscogs(name, discogsToken);
-    if (!location && discogs.location) {
-      location = discogs.location;
+    if (!hasCity() && discogs.location) {
+      considerLocation(discogs.location);
       console.log(`[enrich] Stage 5 (Discogs) → location: "${location}"`);
     }
     if (!genre && discogs.genre) {
@@ -403,7 +385,7 @@ export const resolveArtistEnrichment = async (
     }
   }
 
-  if (location) return formatResult(location, genre);
+  if (hasCity()) return formatResult(location, genre);
 
   // Stages 6 & 7 — Google → Homepage scrape
   if (!skipGoogle) {
@@ -416,7 +398,7 @@ export const resolveArtistEnrichment = async (
         if (homepageUrl) console.log(`[enrich] Stage 6 (Google) → homepage: "${homepageUrl}"`);
       }
       if (homepageUrl) {
-        location = await fromHomepage(homepageUrl);
+        considerLocation((await officialSiteHomeBase(homepageUrl, name))?.location.formatted ?? null);
         if (location) console.log(`[enrich] Stage 7 (homepage scrape) → location: "${location}"`);
       }
     }

@@ -270,6 +270,14 @@ function parseLocationString(raw) {
     const statePart = cleanString(commaMatch[2]);
     const countryPart = commaMatch[3] ? cleanString(commaMatch[3]) : null;
 
+    const regionOnly = STATE_BY_NAME[cityPart.toLowerCase()];
+    if (typeof regionOnly === "string" && !countryPart && COUNTRY_NAMES[statePart.toLowerCase()] === "USA") {
+      return {
+        city: null, state: regionOnly, country: "USA", formatted: `${STATE_NAMES[regionOnly.toLowerCase()]}, USA`,
+        isAustinArea: false, isTexas: regionOnly === "TX",
+      };
+    }
+
     const stateUpper = STATE_BY_NAME[statePart.toLowerCase()];
     if (stateUpper) {
       const cityName = capitalizeWords(cityPart);
@@ -468,13 +476,27 @@ function extractLocationFromText(text, options = {}) {
   }
 
   // 3. Pin emoji matches: 📍 Austin, TX or 📍 Brooklyn
-  const pinMatch = text.match(/[📍🏠🗺️]\s*([^\n,|•–·]{2,40})/u);
+  const pinMatch = text.match(/(?:📍|🏠|🗺️?)\s*([^\n|•–·]{2,50})/u);
   if (pinMatch && pinMatch[1]) {
     const candidate = pinMatch[1].trim();
     if (!isGarbageLocation(candidate)) {
       const parsed = parseLocationString(candidate);
       if (parsed) return parsed;
     }
+  }
+
+  if (options.homeBaseOnly) {
+    if (/\b(?:tour(?:ing)?|tour dates|tickets|shows?|on stage)\b/i.test(text)) return null;
+    for (const line of text.split(/[\n|•·]/)) {
+      const candidate = line.trim();
+      const parsed = parseLocationString(candidate);
+      if (parsed && candidate.length <= 50 && (
+        candidate.toLowerCase() === parsed.formatted?.toLowerCase()
+        || candidate.toLowerCase() === parsed.city?.toLowerCase()
+        || /^atx$/i.test(candidate)
+      )) return parsed;
+    }
+    return null;
   }
 
   // 4. Check "City, State" / "City, Country" where State is full name or abbreviation
@@ -619,6 +641,7 @@ function extractLocationFromText(text, options = {}) {
 module.exports = {
   STATE_NAMES,
   STATE_BY_NAME,
+  COUNTRY_NAMES,
   AUSTIN_AREA_CITIES,
   TEXAS_CITIES,
   AUSTIN_VENUES,

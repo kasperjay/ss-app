@@ -5,7 +5,7 @@ import Link from "next/link";
 import { GlassCard } from "@/components/GlassCard";
 import { NeonButton } from "@/components/NeonButton";
 import { cleanArtistName } from "@/lib/utils";
-import { ACTIVE_VENUES, VENUES } from "@/lib/scrapers/config";
+import { ACTIVE_VENUES, VENUES, VENUE_BATCH_SIZE, VENUE_SEARCH_TIMEOUT_MS } from "@/lib/scrapers/config";
 import { extractTaggedProfiles, InstagramSourceType } from "@/lib/instagram-discovery";
 
 type VenueRunStatus = {
@@ -147,10 +147,11 @@ export default function DiscoverPage() {
             setResults([]);
             setVenueStatuses([]);
             setSelectedIndices(new Set());
-            setPollStatus("Scraping selected venue calendars");
+            setPollStatus(`Searching ${selectedVenueIds.size} venue calendars in small batches`);
             setPollItemCount(0);
 
-            timeoutId = window.setTimeout(() => controller.abort(), 35_000);
+            const batchCount = Math.ceil(selectedVenueIds.size / VENUE_BATCH_SIZE);
+            timeoutId = window.setTimeout(() => controller.abort(), batchCount * VENUE_SEARCH_TIMEOUT_MS + 5_000);
             const res = await fetch("/api/discover/calendar", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -177,7 +178,7 @@ export default function DiscoverPage() {
             if (data.status === "failed") setError("All selected venue calendars failed. See the venue status details below.");
         } catch (error) {
             setError(error instanceof Error && error.name === "AbortError"
-                ? "Calendar search timed out after 35 seconds. Try fewer venues or run it again."
+                ? "Calendar search timed out. Try fewer venues or run it again."
                 : getErrorMessage(error, "Calendar search failed."));
         } finally {
             if (timeoutId !== undefined) window.clearTimeout(timeoutId);
@@ -464,7 +465,7 @@ export default function DiscoverPage() {
                                 instagramHandle: handle || undefined,
                                 instagramProfileUrl: profileUrl,
                                 instagramProfileImageUrl: item.ownerProfilePicUrl || item.owner?.profile_pic_url || item.profilePicUrl || item.avatarUrl || item.ownerProfileImageUrl || undefined,
-                                bio: item.biography || item.owner?.biography || item.bio || (item.eventTitle ? undefined : item.description || item.caption || undefined),
+                                bio: item.biography || item.owner?.biography || item.bio || undefined,
                                 followerCount: isNaN(Number(followerCount)) ? undefined : followerCount,
                                 location: undefined,
                                 city: undefined,

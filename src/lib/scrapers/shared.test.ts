@@ -168,6 +168,26 @@ describe("direct venue calendar scrapers", () => {
     await timedOut;
   });
 
+  it("returns calendar artists when event details exceed the venue deadline", async () => {
+    vi.useFakeTimers();
+    const calendarHtml = calendarCard("Calendar Artist", "2026-01-20T20:00:00-06:00", "slow-show");
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/month_events")) {
+        return Promise.resolve(new Response(calendarHtml, { headers: { "content-type": "text/html" } }));
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      });
+    }));
+
+    const search = scrapeDo512Venue(MVP_VENUES[0], new Date("2026-01-01T18:00:00.000Z"));
+    await vi.advanceTimersByTimeAsync(30_000);
+    const result = await search;
+    expect(result.items.map((item) => item.artist)).toEqual(["Calendar Artist"]);
+    expect(result.eventPagesRead).toBe(0);
+    expect(result.warnings).toEqual(["1 event detail page(s) could not be loaded; event titles were used as fallback."]);
+  });
+
   it("retries a transient venue-calendar error once", async () => {
     const now = new Date("2026-01-01T18:00:00.000Z");
     const calendarHtml = calendarCard("Retry Artist", "2026-01-20T20:00:00-06:00", "retry-show");

@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
+import { VENUE_BATCH_SIZE, VENUE_SEARCH_TIMEOUT_MS } from "@/lib/scrapers/config";
 import { ACTIVE_VENUES, getVenue, getVenueScraper, isVenueActive, isVenueId, type VenueId } from "@/lib/scrapers";
 
 export const runtime = "nodejs";
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
   try {
     const windowStart = new Date();
     const windowEnd = new Date(windowStart.getTime() + 30 * 86_400_000);
-    const venueResults = await Promise.all(venueIds.map(async (venueId) => {
+    const scrapeVenue = async (venueId: VenueId) => {
       const venue = getVenue(venueId);
       const startedAt = Date.now();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
         const result = await Promise.race([
           getVenueScraper(venueId)(windowStart),
           new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error("Venue search timed out after 35 seconds.")), 35_000);
+            timer = setTimeout(() => reject(new Error("Venue search timed out after 35 seconds.")), VENUE_SEARCH_TIMEOUT_MS);
           }),
         ]);
         return {
@@ -84,7 +85,13 @@ export async function POST(request: Request) {
       } finally {
         clearTimeout(timer);
       }
-    }));
+    };
+
+    const venueResults: Awaited<ReturnType<typeof scrapeVenue>>[] = [];
+    for (let offset = 0; offset < venueIds.length; offset += VENUE_BATCH_SIZE) {
+      const batch = venueIds.slice(offset, offset + VENUE_BATCH_SIZE);
+      venueResults.push(...await Promise.all(batch.map(scrapeVenue)));
+    }
 
     const items = venueResults.flatMap((result) => result.items);
     const failedCount = venueResults.filter((result) => result.status === "failed").length;

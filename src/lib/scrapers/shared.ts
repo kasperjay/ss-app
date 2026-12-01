@@ -4,7 +4,9 @@ import type { Venue } from "./config";
 const TIME_ZONE = "America/Chicago";
 const SCRAPER_TIMEOUT_MS = 30_000;
 const EVENT_DETAIL_CONCURRENCY = 4;
-const GLOBAL_HTTP_CONCURRENCY = 32;const FETCH_RETRIES = 1;
+const GLOBAL_HTTP_CONCURRENCY = 32;
+const HTTP_REQUEST_TIMEOUT_MS = 6_000;
+const FETCH_RETRIES = 1;
 const FETCH_RETRY_DELAY_MS = 150;
 const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
 const WEEKDAYS: Record<string, number> = {
@@ -458,10 +460,11 @@ async function fetchHtml(url: string, signal: AbortSignal): Promise<string> {
           "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
         },
         redirect: "follow",
-        signal,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(HTTP_REQUEST_TIMEOUT_MS)]),
         cache: "no-store",
       });
       if (!response.ok) {
+        await response.body?.cancel();
         failure = {
           error: new Error(`Calendar request returned ${response.status}.`),
           retryable: RETRYABLE_STATUS_CODES.has(response.status),
@@ -469,6 +472,7 @@ async function fetchHtml(url: string, signal: AbortSignal): Promise<string> {
       } else {
         const contentType = response.headers.get("content-type") || "";
         if (!contentType.includes("text/html")) {
+          await response.body?.cancel();
           failure = { error: new Error("Calendar returned a non-HTML response."), retryable: false };
         } else {
           return await response.text();
@@ -509,19 +513,18 @@ async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
 }
 
 async function mapLimit<T, U>(items: T[], limit: number, signal: AbortSignal, task: (item: T) => Promise<U>): Promise<U[]> {
-  const output = new Array<U>(items.length);
+  const output = new Map<number, U>();
   let nextIndex = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (true) {
-      if (signal.aborted) throw new Error("Venue scraper timed out after 30 seconds.");
+    while (!signal.aborted) {
       const index = nextIndex;
       nextIndex += 1;
       if (index >= items.length) return;
-      output[index] = await task(items[index]);
+      output.set(index, await task(items[index]));
     }
   });
   await Promise.all(workers);
-  return output;
+  return items.flatMap((_, index) => output.has(index) ? [output.get(index)!] : []);
 }
 
 export async function scrapeDo512Venue(venue: Venue, now = new Date()): Promise<VenueScrapeResult> {
@@ -540,8 +543,11 @@ export async function scrapeDo512Venue(venue: Venue, now = new Date()): Promise<
     );
     const successfulPages = pageResults.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
     const pageFailures = pageResults.length - successfulPages.length;
-    if (controller.signal.aborted) throw new Error("Venue scraper timed out after 30 seconds.");
-    if (!successfulPages.length) throw new Error("Could not load the public event calendar.");
+    if (!successfulPages.length) {
+      if (controller.signal.aborted) throw scraperTimeoutError();
+      const failure = pageResults.find((result) => result.status === "rejected");
+      throw failure?.reason ?? new Error("Could not load the public event calendar.");
+    }
 
     const warnings: string[] = [];
     if (pageFailures) warnings.push(`${pageFailures} calendar month page(s) could not be loaded.`);
@@ -563,16 +569,14 @@ export async function scrapeDo512Venue(venue: Venue, now = new Date()): Promise<
       try {
         const html = await fetchHtml(eventUrl, controller.signal);
         return { eventUrl, ...parseEventDetails(html, eventUrl), failed: false } satisfies EventDetails & { eventUrl: string };
-      } catch (error) {
-        if (controller.signal.aborted) throw error;
+      } catch {
         return { eventUrl, performers: [], failed: true } satisfies EventDetails & { eventUrl: string };
       }
     });
 
-    if (controller.signal.aborted) throw new Error("Venue scraper timed out after 30 seconds.");
-
     const detailByUrl = new Map(detailEntries.map((entry) => [entry.eventUrl, entry]));
-    const detailFailures = detailEntries.filter((entry) => entry.failed).length;
+    const eventPagesRead = detailEntries.filter((entry) => !entry.failed).length;
+    const detailFailures = uniqueEventUrls.length - eventPagesRead;
     if (detailFailures) warnings.push(`${detailFailures} event detail page(s) could not be loaded; event titles were used as fallback.`);
 
     const items: ScrapedArtistEvent[] = [];
@@ -619,7 +623,7 @@ export async function scrapeDo512Venue(venue: Venue, now = new Date()): Promise<
     return {
       items,
       eventsFound: candidateEvents.length,
-      eventPagesRead: detailEntries.length - detailFailures,
+      eventPagesRead,
       warnings,
     };
   } catch (error) {
@@ -736,15 +740,14 @@ export async function scrapeTheCutVenue(venue: Venue, now = new Date()): Promise
       try {
         const detailHtml = await fetchHtml(event.eventUrl, controller.signal);
         return { eventUrl: event.eventUrl, ...parseEventDetails(detailHtml, event.eventUrl), failed: false };
-      } catch (error) {
-        if (controller.signal.aborted) throw error;
+      } catch {
         return { eventUrl: event.eventUrl, performers: [], failed: true };
       }
     });
 
-    if (controller.signal.aborted) throw scraperTimeoutError();
     const detailByUrl = new Map(detailEntries.map((entry) => [entry.eventUrl, entry]));
-    const failures = detailEntries.filter((entry) => entry.failed).length;
+    const eventPagesRead = detailEntries.filter((entry) => !entry.failed).length;
+    const failures = events.length - eventPagesRead;
     const warnings = failures ? [`${failures} event detail page(s) could not be loaded; calendar lineups were used as fallback.`] : [];
     const items = events.flatMap((event) => {
       const details = detailByUrl.get(event.eventUrl);
@@ -762,7 +765,7 @@ export async function scrapeTheCutVenue(venue: Venue, now = new Date()): Promise
       }));
     });
 
-    return { items, eventsFound: events.length, eventPagesRead: detailEntries.length - failures, warnings };
+    return { items, eventsFound: events.length, eventPagesRead, warnings };
   } catch (error) {
     if (controller.signal.aborted) throw scraperTimeoutError();
     throw error;

@@ -228,7 +228,8 @@ export class LeadIngestService {
     let resolvedCountry = country ?? existingArtist?.country ?? undefined;
     let resolvedLocation = location ?? existingArtist?.location ?? undefined;
 
-    const needsEnrichment = !resolvedLocation || !resolvedGenre || !resolvedBio;
+    const existingLocation = parseLocationString(resolvedLocation);
+    const needsEnrichment = !existingLocation?.city || !resolvedGenre || !resolvedBio;
     if (needsEnrichment) {
       try {
         const enrichmentData = await resolveArtistEnrichment({
@@ -238,10 +239,16 @@ export class LeadIngestService {
           rawData: payload.artist as unknown as Record<string, unknown>,
           skipGoogle: payload.isDiscoveryImport === true,
         });
-        if (!resolvedLocation && enrichmentData.location) resolvedLocation = enrichmentData.location;
-        if (!resolvedCity && enrichmentData.city) resolvedCity = enrichmentData.city;
-        if (!resolvedState && enrichmentData.state) resolvedState = enrichmentData.state;
-        if (!resolvedCountry && enrichmentData.country) resolvedCountry = enrichmentData.country;
+        const canRefineLocation = !location && !resolvedCity && !existingLocation?.city
+          && enrichmentData.city
+          && (!existingLocation?.country || existingLocation.country.toLowerCase() === enrichmentData.country?.toLowerCase())
+          && (!existingLocation?.state || existingLocation.state === enrichmentData.state);
+        if (enrichmentData.location && (!resolvedLocation || canRefineLocation)) {
+          resolvedLocation = enrichmentData.location;
+          resolvedCity = resolvedCity ?? enrichmentData.city ?? undefined;
+          resolvedState = resolvedState ?? enrichmentData.state ?? undefined;
+          resolvedCountry = resolvedCountry ?? enrichmentData.country ?? undefined;
+        }
         if (!resolvedGenre && enrichmentData.genre) resolvedGenre = enrichmentData.genre;
         if (!resolvedBio && enrichmentData.externalBio) {
           const source = enrichmentData.externalBioSource === 'lastfm' ? '[Last.fm]' : enrichmentData.externalBioSource === 'discogs' ? '[Discogs]' : '';

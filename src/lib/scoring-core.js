@@ -53,13 +53,14 @@ function getProximityTier(artist) {
   }
 
   // 1. Try explicit location fields
-  const rawLoc = [artist.city, artist.state, artist.location].filter(Boolean).join(", ");
-  let parsed = parseLocationString(rawLoc);
+  const structured = artist.city && [artist.city, artist.state || artist.country].filter(Boolean).join(", ");
+  let parsed = parseLocationString(structured || artist.location);
 
   // 2. If not found, try extracting from bio
   if (!parsed && artist.bio) {
     parsed = extractLocationFromText(artist.bio, {
       artistName: artist.name,
+      homeBaseOnly: true,
     });
   }
 

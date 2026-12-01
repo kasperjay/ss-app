@@ -207,7 +207,7 @@ async function main() {
       // 1. Try artist bio and handle
       const fromBio = extractLocationFromText(artist.bio || "", {
         artistName: artist.name,
-        instagramHandle: artist.instagramHandle,
+        homeBaseOnly: true,
       });
       if (fromBio) {
         parsed = fromBio;
@@ -230,6 +230,9 @@ async function main() {
     if (!parsed) {
       stats.stillMissing++;
     }
+
+    // Keep saved evidence when the parser has no better result.
+    if (!parsed && !isGarbage) continue;
 
     // Determine if artist needs DB update
     const newLocation = parsed ? parsed.formatted : null;

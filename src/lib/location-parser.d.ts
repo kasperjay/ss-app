@@ -12,6 +12,7 @@ export type LocationExtractOptions = {
   artistName?: string;
   instagramHandle?: string;
   allowVenue?: boolean;
+  homeBaseOnly?: boolean;
 };
 
 export function parseLocationString(raw: string | null | undefined): ParsedLocation | null;
