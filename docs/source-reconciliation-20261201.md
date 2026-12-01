@@ -2,9 +2,11 @@
 
 ## Canonical source and deployed state
 
-The maintained Git checkout is `C:\Users\kaspe\Documents\workspace\ss-app`, repository `https://github.com/kasperjay/ss-app`. The reconciliation branch is `chore/reconcile-core-20261201`, based on self-hosting commit `57d2d36`.
+The maintained Git checkout is `C:\Users\kaspe\Documents\ss-app`, repository `https://github.com/kasperjay/ss-app`. The reconciliation branch is `chore/reconcile-core-20261201`, based on self-hosting commit `57d2d36`.
 
-`C:\Users\kaspe\Documents\ss-app` is the older copy at `7dfd691`. Ignoring line endings, 277 compared source files were identical; the workspace copy had nine changed files and three additional portal-access files. Deployment files were also added by `57d2d36`.
+Before relocation, `C:\Users\kaspe\Documents\ss-app` held the older copy at `7dfd691`. Ignoring line endings, 277 compared source files were identical; the workspace copy had nine changed files and three additional portal-access files. Deployment files were also added by `57d2d36`.
+
+After reconciliation, the user moved the complete checkout from `Documents\workspace\ss-app` to `Documents\ss-app`. Git metadata, branch `chore/reconcile-core-20261201`, and commit `01c1f21` were verified at the new location. The old workspace path is no longer present.
 
 Core runs `/opt/stacks/spectral-soundworks/app` without Git metadata. Its source included later location-verification, ingestion, scoring, calendar timeout, and location-evidence UI changes. These have been recovered into the maintained checkout. The reply-triage/sequence migration was present on disk but hidden by the broad `*.sql` ignore rule; it is now tracked explicitly. Database dumps remain ignored.
 
