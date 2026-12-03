@@ -16,6 +16,7 @@ import { buildBookingUrl, buildBookingMessage } from "@/lib/google-calendar";
 import { parseLocationString } from "@/lib/location-parser";
 import { fetchSpotifyArtistProfile, fetchSpotifyReleases } from "@/lib/spotify";
 import { extractAccentFromImage } from "@/lib/accent-palette";
+import { LeadIngestService } from "@/lib/lead-ingest-service";
 import {
   enrollLeadInSequence,
   pauseActiveEnrollmentsForLead,
@@ -1428,6 +1429,7 @@ export async function refreshLeadData(formData: FormData) {
           note: `Refresh failed (${response.status}). ${text.slice(0, 120)}`,
         },
       });
+      revalidatePath(`/leads/${leadId}`);
       return;
     }
 
@@ -1450,6 +1452,94 @@ export async function refreshLeadData(formData: FormData) {
 
   await scoreLead(leadId);
   revalidatePath(`/leads/${leadId}`);
+}
+
+export async function refreshInstagramPostsAction(
+  leadId: string
+): Promise<{ ok: boolean; message: string }> {
+  if (!leadId?.trim()) {
+    return { ok: false, message: "Missing lead ID." };
+  }
+
+  const lead = await prisma.lead.findUnique({
+    where: { id: leadId },
+    include: { artist: true },
+  });
+
+  if (!lead) {
+    return { ok: false, message: "Lead not found." };
+  }
+
+  const handle = lead.artist.instagramHandle?.trim();
+  if (!handle) {
+    return { ok: false, message: "No Instagram handle set." };
+  }
+
+  if (!process.env.APIFY_TOKEN) {
+    await prisma.activity.create({
+      data: {
+        leadId: lead.id,
+        type: "NOTE",
+        note: "Instagram refresh failed: APIFY_TOKEN is not configured.",
+      },
+    });
+    revalidatePath(`/leads/${leadId}`);
+    return { ok: false, message: "APIFY_TOKEN is not configured." };
+  }
+
+  try {
+    const beforeCount = await prisma.instagramPost.count({
+      where: { artistId: lead.artist.id },
+    });
+
+    const service = new LeadIngestService();
+    await service.ingestLead({
+      skipApifyDiscovery: true,
+      skipSpotifyFetch: true,
+      lead: { id: leadId, status: lead.status },
+      artist: {
+        name: lead.artist.name,
+        instagramHandle: handle,
+        instagramProfileUrl: lead.artist.instagramProfileUrl ?? undefined,
+        spotifyArtistId: lead.artist.spotifyArtistId ?? undefined,
+        spotifyArtistUrl: lead.artist.spotifyArtistUrl ?? undefined,
+        officialSiteUrl: lead.artist.officialSiteUrl ?? undefined,
+      },
+    });
+
+    const afterCount = await prisma.instagramPost.count({
+      where: { artistId: lead.artist.id },
+    });
+    const added = Math.max(0, afterCount - beforeCount);
+    const message =
+      added > 0
+        ? `Added ${added} new IG post${added === 1 ? "" : "s"} (${afterCount} total).`
+        : afterCount > 0
+          ? `IG posts up to date (${afterCount} total).`
+          : "No IG posts returned for this handle.";
+
+    await prisma.activity.create({
+      data: {
+        leadId: lead.id,
+        type: "NOTE",
+        note: `Instagram refresh: ${message}`,
+      },
+    });
+
+    revalidatePath(`/leads/${leadId}`);
+    return { ok: true, message };
+  } catch (error) {
+    const errMsg = error instanceof Error ? error.message : "Unknown error";
+    await prisma.activity.create({
+      data: {
+        leadId: lead.id,
+        type: "NOTE",
+        note: `Instagram refresh failed: ${errMsg}`,
+      },
+    });
+    revalidatePath(`/leads/${leadId}`);
+    return { ok: false, message: `Refresh failed: ${errMsg}` };
+  }
 }
 
 export async function updateArtistHandle(state: {

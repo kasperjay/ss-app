@@ -8,6 +8,7 @@ import { LeadStatus } from "local-prisma-client";
 import DraftCopy from "./DraftCopy";
 import SendMessageModal from "./SendMessageModal";
 import SendCalendarLinkModal from "./SendCalendarLinkModal";
+import { RefreshInstagramButton } from "./RefreshInstagramButton";
 import { GlassCard } from "@/components/GlassCard";
 import { NeonButton } from "@/components/NeonButton";
 import { StatusPill } from "@/components/StatusPill";
@@ -574,22 +575,10 @@ export default async function LeadDetailPage({ params, searchParams }: LeadDetai
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-bold uppercase tracking-[0.25em] text-white/35">Latest Posts</h3>
                     <div className="flex items-center gap-3 text-xs font-bold text-white/35">
-                      <form action={refreshLeadData}>
-                        <input type="hidden" name="leadId" value={lead.id} />
-                        <button
-                          type="submit"
-                          title="Refresh Instagram data"
-                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 bg-white/3 text-[10px] font-bold uppercase tracking-widest text-white/40 hover:text-accent hover:border-accent/30 hover:bg-accent/5 transition-all"
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M21 2v6h-6" />
-                            <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
-                            <path d="M3 22v-6h6" />
-                            <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
-                          </svg>
-                          Refresh
-                        </button>
-                      </form>
+                      <RefreshInstagramButton
+                        leadId={lead.id}
+                        hasHandle={Boolean(lead.artist.instagramHandle)}
+                      />
                       <div className="flex items-center gap-2">
                       <Link
                         href={hrefWith({ rPage: releasePage, pPage: Math.max(1, postPage - 1), igPage: igDraftPage, emailPage: emailDraftPage })}
