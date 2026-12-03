@@ -236,3 +236,7 @@ Use https://spectral-soundworks-kkkkrash.zocomputer.io with the existing route a
 ### Contact email filtering
 
 Website discovery reads page text and mailto links, excluding scripts, styles, comments, and asset attributes. Shared validation in `src/lib/contact-email.js` rejects telemetry endpoints, placeholders, asset filenames, known concatenation errors, and Bandcamp support addresses during discovery/import/ingestion and before SMTP delivery. This filters scraping errors; it does not verify mailbox ownership or deliverability. Regression checks: `npm test` and `npx vitest run src/lib/email.test.ts`.
+
+## Discovery imports
+
+Discovery imports save supplied artist and post data without waiting for Apify, Spotify, website scraping, image caching, or palette extraction. Location verification continues after the response in shared batches. Rediscovering an artist preserves existing lead status. Full enrichment remains available separately.

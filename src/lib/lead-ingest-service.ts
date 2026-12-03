@@ -106,7 +106,11 @@ export class LeadIngestService {
     try {
       logger.info(`[LeadIngestService] Starting ingestion for artist: ${name}`);
 
-      const enrichment = await this.enrichmentService.enrich(name, {
+      // Discovery saves must not depend on external network services.
+      const enrichment = payload.isDiscoveryImport ? {
+        instagramHandle: payload.artist.instagramHandle,
+        spotifyArtistId: payload.artist.spotifyArtistId,
+      } : await this.enrichmentService.enrich(name, {
         instagramHandle: payload.artist.instagramHandle,
         spotifyArtistId: payload.artist.spotifyArtistId,
         skipApifyDiscovery: payload.skipApifyDiscovery,
@@ -178,14 +182,14 @@ export class LeadIngestService {
     const resolvedSpotifyImageUrl = spotifyImageUrl ??
       existingArtist?.spotifyImageUrl ??
       enrichment.spotifyProfile?.imageUrl ??
-      (await this.fetchSpotifyImageUrl(resolvedSpotifyArtistUrl, resolvedSpotifyArtistId));
+      (payload.isDiscoveryImport ? null : await this.fetchSpotifyImageUrl(resolvedSpotifyArtistUrl, resolvedSpotifyArtistId));
     
-    const computedAccent = resolvedSpotifyImageUrl 
+    const computedAccent = !payload.isDiscoveryImport && resolvedSpotifyImageUrl
       ? await extractAccentFromImage(resolvedSpotifyImageUrl) 
       : null;
 
     const igProfileUrl = enrichment.instagramProfile?.profileImageUrl ?? existingArtist?.instagramProfileImageUrl;
-    const igAccent = !computedAccent && igProfileUrl 
+    const igAccent = !payload.isDiscoveryImport && !computedAccent && igProfileUrl
       ? await extractAccentFromImage(igProfileUrl) 
       : null;
 
@@ -205,7 +209,7 @@ export class LeadIngestService {
     const resolvedOfficialSiteUrl = officialSiteUrl ?? enrichment.instagramProfile?.externalUrl ?? existingArtist?.officialSiteUrl ?? null;
     const resolvedInstagramProfileImageUrl = instagramProfileImageUrl ?? enrichment.instagramProfile?.profileImageUrl ?? existingArtist?.instagramProfileImageUrl ?? null;
     
-    const scrapedWebsiteEmails = await discoverEmailsFromUrls([resolvedOfficialSiteUrl]);
+    const scrapedWebsiteEmails = payload.isDiscoveryImport ? [] : await discoverEmailsFromUrls([resolvedOfficialSiteUrl]);
     const resolvedEmailsWithWebsite = mergeEmails(resolvedEmails, scrapedWebsiteEmails);
 
     let resolvedBio = bio ?? enrichment.instagramProfile?.bio ?? existingArtist?.bio ?? undefined;
@@ -230,7 +234,7 @@ export class LeadIngestService {
 
     const existingLocation = parseLocationString(resolvedLocation);
     const needsEnrichment = !existingLocation?.city || !resolvedGenre || !resolvedBio;
-    if (needsEnrichment) {
+    if (needsEnrichment && !payload.isDiscoveryImport) {
       try {
         const enrichmentData = await resolveArtistEnrichment({
           name,
@@ -312,7 +316,7 @@ export class LeadIngestService {
 
     const leadUpdateData = {
       artistId: artist.id,
-      status: leadData?.status ?? undefined,
+      status: payload.isDiscoveryImport && existingLead ? undefined : leadData?.status ?? undefined,
       score: leadData?.score ?? undefined,
       scoreRationale: leadData?.scoreRationale ?? undefined,
       lastContactedAt: this.toDate(leadData?.lastContactedAt),
@@ -417,7 +421,7 @@ export class LeadIngestService {
                   url: post.url,
                 },
               }).then(async saved => {
-                if (saved.imageUrl) await capturePostImage(`post:${saved.id}`, saved.imageUrl).catch(error => logger.warn({ err: error }, "Post image capture failed"));
+                if (saved.imageUrl && !payload.isDiscoveryImport) await capturePostImage(`post:${saved.id}`, saved.imageUrl).catch(error => logger.warn({ err: error }, "Post image capture failed"));
                 return saved;
               });
             } else {
@@ -430,7 +434,7 @@ export class LeadIngestService {
                   url: post.url,
                 },
               }).then(async saved => {
-                if (saved.imageUrl) await capturePostImage(`post:${saved.id}`, saved.imageUrl).catch(error => logger.warn({ err: error }, "Post image capture failed"));
+                if (saved.imageUrl && !payload.isDiscoveryImport) await capturePostImage(`post:${saved.id}`, saved.imageUrl).catch(error => logger.warn({ err: error }, "Post image capture failed"));
                 return saved;
               });
             }
