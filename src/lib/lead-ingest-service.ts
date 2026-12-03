@@ -241,7 +241,6 @@ export class LeadIngestService {
           bio: resolvedBio ?? enrichment.instagramProfile?.bio ?? null,
           externalUrl: resolvedOfficialSiteUrl,
           rawData: payload.artist as unknown as Record<string, unknown>,
-          skipGoogle: payload.isDiscoveryImport === true,
         });
         const canRefineLocation = !location && !resolvedCity && !existingLocation?.city
           && enrichmentData.city
