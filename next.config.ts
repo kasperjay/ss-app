@@ -1,9 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   distDir: process.env.NEXT_BUILD_DIR || ".next",
   turbopack: { root: process.cwd() },
   images: {
