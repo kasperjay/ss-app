@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // scripts/generate-all-drafts.js
 // Batch generate outreach drafts for leads using the revamped generation flow.
-// Usage: node scripts/generate-all-drafts.js [--dry-run] [--lead <id>] [--limit <n>] [--status <status>] [--force] [--concurrency <n>]
+// Usage: node scripts/generate-all-drafts.js [--dry-run | --preview] [--lead <id>] [--limit <n>] [--status <status>] [--force] [--concurrency <n>]
 
 const fs = require("fs");
 const path = require("path");
@@ -20,7 +20,9 @@ if (fs.existsSync(envPath)) {
 }
 
 const { withAgentRun, prisma, pool } = require("../src/lib/agent-runner");
+const { isLeadInPortfolioCampaign, replaceReachoutDrafts } = require("../src/lib/reachout-drafts");
 const { generateReachoutDrafts } = require("../src/lib/reachout-core");
+const { isRecentReachoutPost } = require("../src/lib/reachout-policy");
 const { getBestShowContext, formatPostWithTimestamp } = require("../src/lib/show-parser");
 
 const hasFlag = (f) => process.argv.includes(f);
@@ -32,6 +34,7 @@ const getArg = (f) => {
 };
 
 const DRY_RUN = hasFlag("--dry-run");
+const PREVIEW = hasFlag("--preview");
 const FORCE = hasFlag("--force");
 const TARGET_ID = getArg("--lead");
 const STATUS_ARG = getArg("--status");
@@ -67,10 +70,13 @@ const formatLocation = (location, city, state, country) => {
 };
 
 async function main() {
+  if (PREVIEW && (!TARGET_ID || DRY_RUN)) {
+    throw new Error("--preview requires --lead <id> and cannot be combined with --dry-run");
+  }
   console.log(`\n======================================================`);
   console.log(`🚀 Outreach Draft Generation Agent`);
-  console.log(`Mode:        ${DRY_RUN ? "DRY RUN (no DB writes or API calls)" : "LIVE"}`);
-  console.log(`Force:       ${FORCE ? "YES (overwriting existing reachout drafts)" : "NO"}`);
+  console.log(`Mode:        ${DRY_RUN ? "DRY RUN (no DB writes or API calls)" : PREVIEW ? "PREVIEW (generation only)" : "LIVE"}`);
+  console.log(`Force:       ${FORCE ? "YES (regenerating unselected reachout drafts)" : "NO"}`);
   console.log(`Concurrency: ${CONCURRENCY} worker(s)`);
   if (TARGET_ID) console.log(`Target:      Lead ID ${TARGET_ID}`);
   if (STATUS_ARG) console.log(`Status:      ${STATUS_ARG}`);
@@ -135,16 +141,24 @@ async function main() {
       const leadNum = idx + 1;
 
       const hasSelectedDraft = lead.messages?.some((m) => m.selected);
-      if (hasSelectedDraft && !FORCE) {
+      if (!PREVIEW && hasSelectedDraft && !FORCE) {
         console.log(`[W${workerId}] [${leadNum}/${leads.length}] ⏭️  ${artistName}: Has selected draft. Skipping.`);
         skippedCount++;
         continue;
       }
 
       try {
-        const [latestRelease, instagramPosts] = await Promise.all([
+        const [latestRelease, instagramPosts, portfolioOffer] = await Promise.all([
           prisma.release.findFirst({
-            where: { artistId: lead.artistId },
+            where: {
+              artistId: lead.artistId,
+              title: { not: "" },
+              OR: [
+                { spotifyTrackId: { not: null } },
+                { spotifyReleaseId: { not: null } },
+                { url: { not: null } },
+              ],
+            },
             orderBy: [{ releaseDate: "desc" }, { createdAt: "desc" }],
           }),
           prisma.instagramPost.findMany({
@@ -152,9 +166,10 @@ async function main() {
             orderBy: [{ postedAt: "desc" }, { createdAt: "desc" }],
             take: 4,
           }),
+          isLeadInPortfolioCampaign(prisma, lead.id),
         ]);
 
-        const releaseDate = latestRelease?.releaseDate ?? latestRelease?.createdAt ?? null;
+        const releaseDate = latestRelease?.releaseDate ?? null;
         const daysSinceRelease = releaseDate
           ? Math.floor((now.getTime() - new Date(releaseDate).getTime()) / 86400000)
           : null;
@@ -167,6 +182,7 @@ async function main() {
           : null;
 
         const recentPosts = (instagramPosts || [])
+          .filter((post) => isRecentReachoutPost(post, now))
           .map((post) => formatPostWithTimestamp(post, now))
           .filter(Boolean)
           .join(" | ");
@@ -221,10 +237,10 @@ async function main() {
           upcomingShow,
           recentPastShow,
           bio: lead.artist.bio,
-          hasEmail: (lead.artist.emails?.length ?? 0) > 0,
+          hasEmail: (lead.artist.emails ?? []).some((email) => email.trim().length > 0),
           productionNeedLevel: lead.productionNeedLevel,
-          productionNeedEvidence: evidenceList,
-          portfolioOffer: true,
+          productionNeedEvidence: lead.productionNeedApprovedAt ? evidenceList : [],
+          portfolioOffer,
         };
 
         if (DRY_RUN) {
@@ -239,42 +255,19 @@ async function main() {
 
         const output = await generateReachoutDrafts(reachoutContext);
 
-        // Delete old reachout drafts (when FORCE is true, delete all old reachout drafts for a fresh start)
-        await prisma.messageDraft.deleteMany({
-          where: {
-            leadId: lead.id,
-            source: "reachout",
-            ...(FORCE ? {} : { selected: false }),
-          },
-        });
-
-        const draftsToCreate = [
-          { tone: "IG A", body: output.IG_A.trim(), source: "reachout", selected: false, leadId: lead.id },
-          { tone: "IG B", body: output.IG_B.trim(), source: "reachout", selected: false, leadId: lead.id },
-        ];
-
-        if (output.EMAIL_A && output.EMAIL_B) {
-          draftsToCreate.push(
-            { tone: "Email A", body: output.EMAIL_A.trim(), source: "reachout", selected: false, leadId: lead.id },
-            { tone: "Email B", body: output.EMAIL_B.trim(), source: "reachout", selected: false, leadId: lead.id }
-          );
+        if (PREVIEW) {
+          console.log(JSON.stringify({ artist: artistName, portfolioOffer, hasEmail: reachoutContext.hasEmail,
+            upcomingShow, recentPastShow, drafts: output }, null, 2));
+          successCount++;
+          continue;
         }
 
-        await prisma.messageDraft.createMany({
-          data: draftsToCreate,
-        });
+        const drafted = await replaceReachoutDrafts(prisma, lead.id, output, portfolioOffer,
+          "Generated outreach drafts (batch).");
 
-        await prisma.activity.create({
-          data: {
-            leadId: lead.id,
-            type: "NOTE",
-            note: `Generated outreach drafts (revamped flow, ${draftsToCreate.length} variants).`,
-          },
-        });
-
-        console.log(`[W${workerId}] [${leadNum}/${leads.length}] ✅ ${artistName} → ${draftsToCreate.length} drafts (IG A/B${output.EMAIL_A ? " + Email A/B" : ""})`);
+        console.log(`[W${workerId}] [${leadNum}/${leads.length}] ✅ ${artistName} → ${drafted} drafts (IG A/B${output.EMAIL_A ? " + Email A/B" : ""})`);
         successCount++;
-        totalDraftsCreated += draftsToCreate.length;
+        totalDraftsCreated += drafted;
       } catch (err) {
         console.error(`[W${workerId}] [${leadNum}/${leads.length}] ❌ ${artistName}: ${err.message}`);
         failCount++;
@@ -303,8 +296,9 @@ async function main() {
   };
 }
 
-withAgentRun("generate-drafts", { dryRun: DRY_RUN }, main)
-  .catch((err) => console.error("Fatal Agent Error:", err))
+(DRY_RUN || PREVIEW ? main() : withAgentRun("generate-drafts", { dryRun: false }, main))
+  .then((result) => { if (result?.failCount || (PREVIEW && !result?.successCount)) process.exitCode = 1; })
+  .catch((err) => { console.error("Fatal Agent Error:", err.message); process.exitCode = 1; })
   .finally(async () => {
     try {
       await prisma.$disconnect();

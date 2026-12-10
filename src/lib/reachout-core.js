@@ -517,70 +517,52 @@ const callOpenAI = async (payload) => {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(90000),
   });
-  const text = await response.text();
-  if (!response.ok) {
-    throw new Error(`OpenAI error ${response.status}: ${text}`);
-  }
-  return JSON.parse(text);
+  if (!response.ok) throw new Error(`OpenAI error ${response.status}`);
+  return response.json();
 };
 
-const generateReachoutDrafts = async (ctx) => {
-  ctx = { ...ctx, releaseTitle: await verifiedTrackTitle(ctx.spotifyArtistId, ctx.releaseTitle) };
-  const fields = ctx.hasEmail
-    ? ["IG_A", "IG_B", "EMAIL_A", "EMAIL_B"]
-    : ["IG_A", "IG_B"];
+const policy = require("./reachout-policy");
+const generateReachoutDrafts = async (ctx, dependencies = {}) => {
+  const verify = dependencies.verify || verifiedTrackTitle;
+  const request = dependencies.request || callOpenAI;
+  ctx = policy.normalize({ ...ctx, releaseTitle: await verify(ctx.spotifyArtistId, ctx.releaseTitle) });
+  const allKeys = policy.draftFields(ctx);
+  let requestedKeys = allKeys;
+  let drafts = {};
+  let errors = [];
 
-  let payload = buildPayload(ctx);
-  let output = extractJson(await callOpenAI(payload));
-  validateRequired(output, fields);
-
-  const needsPortfolioOfferCorrection = ctx.portfolioOffer &&
-    !fields.every((key) => hasExplicitPortfolioOffer(output[key]));
-  const needsServiceCorrection = !fields.every((key) => mentionsServices(output[key]));
-
-  if (needsPortfolioOfferCorrection || needsServiceCorrection) {
-    payload = {
-      ...payload,
-      input: [
-        ...payload.input,
-        {
-          role: "user",
-          content: [
-            {
-              type: "input_text",
-              text:
-                ctx.portfolioOffer
-                  ? "Correction: Every message must state the offer explicitly: the artist's first song will receive recording, mixing, and mastering for free / at no cost, with unlimited revisions within the agreed song scope. Put that direct offer in the first or second sentence. Do not use vague substitutes such as 'collab', 'portfolio collab', 'help with recording or mixing', or 'accepting artists'. Also introduce Kasper as an Austin engineer without saying 'I run a studio', 'tracking room', or 'in East Austin'. Return JSON only."
-                  : "Correction: Make sure each message naturally introduces Kasper as an independent Austin audio engineer, or references mixing, mastering, or production in an organic, low-pressure way without saying 'I run a studio', 'tracking room', or 'in East Austin'. Do not mention any company or studio name. Return JSON only.",
-            },
-          ],
-        },
-      ],
-    };
-    output = extractJson(await callOpenAI(payload));
-    validateRequired(output, fields);
-  }
-
-  if (ctx.portfolioOffer && !fields.every((key) => hasExplicitPortfolioOffer(output[key]))) {
-    console.warn("Portfolio offer missing in some generated fields; continuing with available output");
-  }
-
-  // Sanitize all generated drafts to ensure banned phrases are completely eliminated
-  for (const key of fields) {
-    if (output[key]) {
-      output[key] = sanitizeDraftText(output[key]);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const payload = policy.payload(ctx, errors, attempt > 1 ? drafts : undefined, requestedKeys);
+    const response = await request(payload);
+    let replacements;
+    try {
+      replacements = extractJson(response);
+    } catch {
+      errors = ["No valid JSON drafts were returned. Return the requested fields."];
+      continue;
     }
+    if (!policy.hasDraftFields(replacements, requestedKeys)) {
+      errors = ["Return exactly the requested draft fields."];
+      continue;
+    }
+
+    drafts = { ...drafts, ...replacements };
+    errors = policy.validate(drafts, ctx, findUnsupportedGenreTerms);
+    if (!errors.length) {
+      console.info("Reachout", policy.VERSION, payload.model, "validated", "attempt", attempt);
+      return drafts;
+    }
+    const failedKeys = allKeys.filter((key) => errors.some((error) => error.startsWith(key + ":")));
+    requestedKeys = errors.every((error) => failedKeys.some((key) => error.startsWith(key + ":")))
+      ? failedKeys
+      : allKeys;
+    console.warn("Reachout", policy.VERSION, payload.model, "rejected", errors.join("; "));
   }
 
-  if (ctx.hasEmail) {
-    output.EMAIL_A = cleanEmail(output.EMAIL_A || "");
-    output.EMAIL_B = cleanEmail(output.EMAIL_B || "");
-  }
-
-  return output;
+  throw new Error("Reachout validation failed; existing drafts preserved: " + errors.join("; "));
 };
-
 module.exports = {
   REACHOUT_CONFIG,
   detectGenreStyle,
