@@ -1,7 +1,7 @@
 // src/lib/reachout-core.js
 // Shared reachout prompt generation and validation core for Spectral Soundworks.
 
-const { TRACK_TITLE_RULE, verifiedTrackTitle } = require("./spotify-outreach");
+const { TRACK_TITLE_RULE, verifiedReleaseTitle } = require("./spotify-outreach");
 
 const { parseShowActivity } = require("./show-parser");
 
@@ -525,9 +525,9 @@ const callOpenAI = async (payload) => {
 
 const policy = require("./reachout-policy");
 const generateReachoutDrafts = async (ctx, dependencies = {}) => {
-  const verify = dependencies.verify || verifiedTrackTitle;
+  const verify = dependencies.verify || verifiedReleaseTitle;
   const request = dependencies.request || callOpenAI;
-  ctx = policy.normalize({ ...ctx, releaseTitle: await verify(ctx.spotifyArtistId, ctx.releaseTitle) });
+  ctx = policy.normalize({ ...ctx, releaseTitle: await verify(ctx.spotifyArtistId, ctx.releaseTitle, ctx.spotifyReleaseId, ctx.releaseUrl) });
   const allKeys = policy.draftFields(ctx);
   let requestedKeys = allKeys;
   let drafts = {};

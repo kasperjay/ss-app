@@ -556,6 +556,8 @@ export async function sendCalendarLink(state: SendCalendarLinkState) {
 
 async function generateReachoutWithAI(ctx: {
   spotifyArtistId?: string | null;
+  spotifyReleaseId?: string | null;
+  releaseUrl?: string | null;
   artistName: string;
   genreText?: string | null;
   location?: string | null;
@@ -663,6 +665,8 @@ export async function generateDraftsForLead(
 
   const output = await generateReachoutWithAI({
     spotifyArtistId: lead.artist.spotifyArtistId,
+    spotifyReleaseId: latestRelease?.spotifyReleaseId ?? null,
+    releaseUrl: latestRelease?.url ?? null,
     artistName: lead.artist.name,
     genreText: lead.artist.genre,
     location: formatLocation(
@@ -824,6 +828,8 @@ export async function regenerateDraft(formData: FormData) {
 
   const output = await generateReachoutWithAI({
     spotifyArtistId: lead.artist.spotifyArtistId,
+    spotifyReleaseId: latestRelease?.spotifyReleaseId ?? null,
+    releaseUrl: latestRelease?.url ?? null,
     artistName: lead.artist.name,
     genreText: lead.artist.genre,
     location: formatLocation(

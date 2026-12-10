@@ -34,4 +34,43 @@ async function verifiedTrackTitle(artistId, title, fetcher = fetch) {
   return null;
 }
 
-module.exports = { TRACK_TITLE_RULE, verifiedTrackTitle };
+// Album and single titles are releases too. Match them to the artist's Spotify
+// catalog instead of treating every release title as a track name.
+async function verifiedReleaseTitle(artistId, title, releaseId, releaseUrl, fetcher = fetch) {
+  if (!/^[a-zA-Z0-9]{22}$/.test(artistId || "") || !title) return null;
+  const hasStoredSpotifyRelease = /^[a-zA-Z0-9]{22}$/.test(releaseId || "") &&
+    (releaseUrl === `https://open.spotify.com/album/${releaseId}` ||
+      releaseUrl === `https://open.spotify.com/single/${releaseId}`);
+  const { SPOTIFY_CLIENT_ID: id, SPOTIFY_CLIENT_SECRET: secret } = process.env;
+  if (!id || !secret) return hasStoredSpotifyRelease ? title : null;
+  try {
+    const auth = await fetcher("https://accounts.spotify.com/api/token", {
+      method: "POST",
+      headers: { Authorization: "Basic " + Buffer.from(id + ":" + secret).toString("base64"), "Content-Type": "application/x-www-form-urlencoded" },
+      body: "grant_type=client_credentials",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!auth.ok) return null;
+    const token = (await auth.json()).access_token;
+    if (!token) return null;
+    const path = /^[a-zA-Z0-9]{22}$/.test(releaseId || "")
+      ? `albums/${releaseId}`
+      : `artists/${artistId}/albums?include_groups=single,album&limit=50`;
+    const response = await fetcher(`https://api.spotify.com/v1/${path}`, {
+      headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(8000),
+    });
+    // Spotify development-mode apps can authenticate yet receive 403 for
+    // catalog endpoints. In that case use the matching Spotify ID and URL
+    // already stored on this artist's release record.
+    if (response.status === 403) return hasStoredSpotifyRelease ? title : null;
+    if (!response.ok) return null;
+    const result = await response.json();
+    const releases = Array.isArray(result.items) ? result.items : [result];
+    return releases.find((release) => release.name === title &&
+      release.artists?.some((artist) => artist.id === artistId))?.name || null;
+  } catch {
+    return hasStoredSpotifyRelease ? title : null;
+  }
+}
+
+module.exports = { TRACK_TITLE_RULE, verifiedTrackTitle, verifiedReleaseTitle };

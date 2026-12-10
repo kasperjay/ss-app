@@ -126,6 +126,8 @@ Every script wraps its execution in an `AgentRun` database record for operationa
 
 ### Outreach
 
+Lead draft generation uses the shared reachout policy in `src/lib/reachout-policy.js` for both full generation and single-variant regeneration. It prepares dated posts, verified show context, approved production-need evidence, and Spotify-linked release metadata; show announcements are excluded from music-production post evidence, and remix credits are passed explicitly. Spotify album titles can be used as release references, including when the Spotify catalog endpoint returns 403, if the stored release ID and Spotify URL match. Old releases are not described as newly dropped. Every draft is checked for unsupported listening and sonic claims, generic praise, common remix misattribution, stale timing, leaked editing notes, campaign offer terms, and channel formatting before it replaces unselected drafts. Failed generation preserves the existing drafts. Regenerate All on a lead to apply the latest policy to earlier drafts. Drafts are suggestions for review and are never sent by generation.
+
 | Script | Command | Description |
 |---|---|---|
 | `send-messages.js` | `npm run send:messages` | Delivers unsent `MessageDraft` records. Supports Instagram DM via webhook and Email via SMTP. |
