@@ -102,22 +102,21 @@ async function main() {
         
         if (!state.processedReplies[replyId]) {
            console.log(`📬 NEW REPLY from ${username}: "${msgText}"`);
-           state.processedReplies[replyId] = new Date().toISOString();
-           
-           // Forward to our local API
+           // Mark processed only after the app accepts the reply. Failed deliveries retry on the next poll.
            try {
-              await fetch(CONFIG.webhookUrl, {
+              const response = await fetch(CONFIG.webhookUrl, {
                  method: "POST",
                  headers: {
                    "Content-Type": "application/json",
                    "x-webhook-secret": CONFIG.webhookSecret
                  },
                  body: JSON.stringify({
-                    igUsername: username,
-                    artist: { instagramHandle: username },
-                    message: { body: msgText }
+                    instagramHandle: username,
+                    messageText: msgText
                  })
               });
+              if (!response.ok) throw new Error(`App returned HTTP ${response.status}`);
+              state.processedReplies[replyId] = new Date().toISOString();
               console.log(`   ✅ Forwarded to ${CONFIG.webhookUrl}`);
            } catch (postErr) {
               console.error("   ❌ Failed to forward:", postErr.message);
