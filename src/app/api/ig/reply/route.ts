@@ -156,22 +156,12 @@ export async function POST(req: NextRequest) {
 
       console.log(`[ig/reply] Logged reply from ${artistName} (lead ${leadId})`);
     } else {
-      // Try to fetch profile image for the artist even if no lead exists
-      if (instagramHandle) {
-        const igHandle = instagramHandle.replace(/^@/, "");
-        try {
-          const profile = await fetchInstagramProfile(igHandle);
-          if (profile?.profileImageUrl) {
-            profileImageUrl = profile.profileImageUrl;
-          }
-        } catch (err) {
-          console.warn("[ig/reply] Failed to fetch profile image:", err);
-        }
-      }
+      console.log(`[ig/reply] Ignored reply from @${instagramHandle ?? "unknown"} — no matching lead`);
+      return NextResponse.json({ ok: true, ignored: true, reason: "no_matching_lead" });
     }
   } catch (err) {
     console.error("[ig/reply] DB error:", err);
-    // Still try to send the notification even if DB fails
+    return NextResponse.json({ error: "Failed to process reply" }, { status: 500 });
   }
 
   // --- 5. Trigger Novu in-app notification ---
