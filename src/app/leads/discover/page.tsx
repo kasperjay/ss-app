@@ -21,7 +21,7 @@ type VenueRunStatus = {
     error?: string;
 };
 type ImportIssue = { artist: string; reason: string };
-type ImportSummary = { selected: number; saved: number; issues: ImportIssue[] };
+type ImportSummary = { selected: number; saved: number; skipped: number; issues: ImportIssue[] };
 type DiscoveryItem = {
     artist?: string;
     artistName?: string;
@@ -435,11 +435,12 @@ export default function DiscoverPage() {
             const issues: ImportIssue[] = [];
             let completed = 0;
             let saved = 0;
+            let skipped = 0;
             const concurrencyLimit = 5;
 
             for (let i = 0; i < selectedItems.length; i += concurrencyLimit) {
                 const batch = selectedItems.slice(i, i + concurrencyLimit);
-                const outcomes = await Promise.all(batch.map(async ({ index, item }): Promise<{ index: number; artist: string; reason: string | null }> => {
+                const outcomes = await Promise.all(batch.map(async ({ index, item }): Promise<{ index: number; artist: string; reason: string | null; skipped?: boolean }> => {
                     let artistName = "Selected item";
                     try {
                         const rawName = [item.artist, item.artistName, item.band, item.musician, item.ownerUsername, item.owner?.username, item.owner?.full_name, item.username, item.fullName, item.title, item.name]
@@ -494,7 +495,7 @@ export default function DiscoverPage() {
                             body: JSON.stringify(payload),
                         });
                         const responseText = await response.text();
-                        let responseData: { success?: boolean; error?: string; detail?: string } | null = null;
+                        let responseData: { success?: boolean; skipped?: boolean; error?: string; detail?: string } | null = null;
                         try {
                             responseData = JSON.parse(responseText);
                         } catch (parseErr) {
@@ -505,7 +506,7 @@ export default function DiscoverPage() {
                             const reason = responseData?.error || responseData?.detail || responseText.slice(0, 300) || `Import failed (HTTP ${response.status}).`;
                             return { index, artist: artistName, reason };
                         }
-                        return { index, artist: artistName, reason: null };
+                        return { index, artist: artistName, reason: null, skipped: responseData.skipped === true };
                     } catch (error) {
                         return { index, artist: artistName, reason: error instanceof Error ? error.message : "The import request failed." };
                     }
@@ -516,6 +517,8 @@ export default function DiscoverPage() {
                     if (outcome.reason) {
                         failedIndices.push(outcome.index);
                         issues.push({ artist: outcome.artist, reason: outcome.reason });
+                    } else if (outcome.skipped) {
+                        skipped += 1;
                     } else {
                         saved += 1;
                     }
@@ -524,7 +527,7 @@ export default function DiscoverPage() {
             }
 
             setSelectedIndices(new Set(failedIndices));
-            setImportSummary({ selected: selectedItems.length, saved, issues });
+            setImportSummary({ selected: selectedItems.length, saved, skipped, issues });
         } catch (error) {
             setError(error instanceof Error ? error.message : "Import failed unexpectedly.");
         } finally {
@@ -549,9 +552,9 @@ export default function DiscoverPage() {
                             className={`rounded-2xl border p-4 text-sm ${importSummary.issues.length ? "border-amber-400/30 bg-amber-400/10 text-amber-100" : "border-accent/30 bg-accent/10 text-accent"}`}
                         >
                             <p className="font-semibold">
-                                {importSummary.issues.length === 0
+                                {importSummary.issues.length === 0 && importSummary.skipped === 0
                                     ? `Saved all ${importSummary.saved} selected artists.`
-                                    : `Saved ${importSummary.saved} of ${importSummary.selected} selected artists. ${importSummary.issues.length} failed.`}
+                                    : `Saved ${importSummary.saved} of ${importSummary.selected} selected artists. ${importSummary.skipped} skipped (previously deleted). ${importSummary.issues.length} failed.`}
                             </p>
                             {importSummary.issues.length > 0 && (
                                 <>

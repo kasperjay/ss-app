@@ -94,6 +94,13 @@ interface IngestContext {
   enrichment: EnrichmentResult;
 }
 
+export class LeadSuppressedError extends Error {
+  constructor(name: string) {
+    super(`Lead creation is blocked for ${name} because its lead was permanently deleted.`);
+    this.name = "LeadSuppressedError";
+  }
+}
+
 export class LeadIngestService {
   private enrichmentService = new LeadEnrichmentService();
 
@@ -105,6 +112,20 @@ export class LeadIngestService {
 
     try {
       logger.info(`[LeadIngestService] Starting ingestion for artist: ${name}`);
+
+      const handle = payload.artist.instagramHandle?.replace(/^@/, "") || null;
+      const suppressed = await prisma.artist.findFirst({
+        where: {
+          leadSuppressedAt: { not: null },
+          OR: [
+            { name: { equals: name, mode: "insensitive" } },
+            ...(handle ? [{ instagramHandle: { equals: handle, mode: "insensitive" as const } }] : []),
+            ...(payload.artist.spotifyArtistId ? [{ spotifyArtistId: payload.artist.spotifyArtistId }] : []),
+          ],
+        },
+        select: { id: true },
+      });
+      if (suppressed) throw new LeadSuppressedError(name);
 
       const enrichment = await this.enrichmentService.enrich(name, {
         instagramHandle: payload.artist.instagramHandle,
@@ -133,7 +154,11 @@ export class LeadIngestService {
         leadId: lead.id,
       };
     } catch (error: any) {
-      logger.error({ err: error }, `[LeadIngestService] Critical failure during ingestion for ${name}`);
+      if (error instanceof LeadSuppressedError) {
+        logger.info(`[LeadIngestService] Skipped suppressed artist: ${name}`);
+      } else {
+        logger.error({ err: error }, `[LeadIngestService] Critical failure during ingestion for ${name}`);
+      }
       throw error;
     }
   }
@@ -173,6 +198,7 @@ export class LeadIngestService {
       where: { OR: artistMatchers },
       include: { leads: true }
     });
+    if (existingArtist?.leadSuppressedAt) throw new LeadSuppressedError(name);
 
     const resolvedSpotifyArtistUrl = spotifyArtistUrl ?? enrichment.spotifyProfile?.url ?? existingArtist?.spotifyArtistUrl ?? null;
     const resolvedSpotifyImageUrl = spotifyImageUrl ??

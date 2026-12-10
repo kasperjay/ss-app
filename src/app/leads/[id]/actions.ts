@@ -142,9 +142,23 @@ export async function updateLeadStatus(state: UpdateStatusState) {
 export async function deleteLead(leadId: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!leadId) return { ok: false, error: "Lead ID is required." };
 
-  // Lead-owned records cascade in the database. Artist data and projects are independent.
-  const { count } = await prisma.lead.deleteMany({ where: { id: leadId } });
-  if (count === 0) return { ok: false, error: "This lead no longer exists." };
+  // Keep the artist as a durable suppression record. Remove any other leads for
+  // that artist in the same transaction so discovery cannot resurrect one.
+  const deleted = await prisma.$transaction(async (tx) => {
+    const lead = await tx.lead.findUnique({
+      where: { id: leadId },
+      select: { artistId: true },
+    });
+    if (!lead) return false;
+
+    await tx.artist.update({
+      where: { id: lead.artistId },
+      data: { leadSuppressedAt: new Date() },
+    });
+    await tx.lead.deleteMany({ where: { artistId: lead.artistId } });
+    return true;
+  });
+  if (!deleted) return { ok: false, error: "This lead no longer exists." };
 
   revalidatePath("/leads");
   revalidatePath("/leads/drafts");

@@ -182,7 +182,7 @@ npm run test
 
 ## Lead removal
 
-The lead list and detail page offer **Delete** with an artist-specific confirmation. Deleting removes the lead and its drafts, activities, outreach attempts, reply triage, and sequence enrollments through database cascades. Artist profiles, releases, posts, and client projects remain because they can exist independently of a lead. A later discovery import can create a new lead for the same artist. Use **Pause** to keep the lead and its history while hiding it from active views; **Skip** only hides the card in the current browser view.
+The lead list and detail page offer **Delete** with an artist-specific confirmation. Deleting suppresses future lead creation for the artist and removes all their leads and associated drafts, activities, outreach attempts, reply triage, and sequence enrollments through database cascades. The suppression marker stays on the artist record, and the ingestion API reports matching future discoveries as skipped. Matching uses the artist name, Instagram handle, or Spotify artist ID. The database also rejects inserts for a suppressed artist. Artist profiles, releases, posts, and client projects remain because they can exist independently of a lead. Use **Pause** to keep the lead and its history while hiding it from active views; **Skip** only hides the card in the current browser view.
 
 ## Application Routes
 

@@ -19,7 +19,7 @@ export function DeleteLeadButton({
 
   function handleDelete() {
     const confirmed = window.confirm(
-      `Permanently delete the lead for ${artistName}?\n\nThis removes its drafts, activity, outreach history, reply triage, and sequence enrollments. It cannot be undone. The artist profile and projects remain.`
+      `Permanently delete the lead for ${artistName}?\n\nThis removes all leads for the artist, including drafts, activity, outreach history, replies, and sequences. Future discoveries of this artist will be skipped. It cannot be undone. The artist profile and projects remain.`
     );
     if (!confirmed) return;
 

@@ -59,4 +59,23 @@ describe('LeadIngestService', () => {
     const result = await service.ingestLead(payload);
     expect(result).toEqual({ artistId: 'artist-123', leadId: 'lead-123' });
   });
+
+  it('skips a deleted artist when rediscovered without creating another lead', async () => {
+    (prisma.artist.findFirst as any).mockResolvedValueOnce({
+      id: 'artist-123',
+      leadSuppressedAt: new Date(),
+    });
+
+    await expect(service.ingestLead({
+      isDiscoveryImport: true,
+      artist: { name: 'Test Artist', instagramHandle: 'testartist' },
+      lead: { status: 'NEW' },
+    })).rejects.toThrow('permanently deleted');
+
+    expect(prisma.artist.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ leadSuppressedAt: { not: null } }),
+    }));
+    expect(prisma.lead.create).not.toHaveBeenCalled();
+    expect(prisma.artist.update).not.toHaveBeenCalled();
+  });
 });

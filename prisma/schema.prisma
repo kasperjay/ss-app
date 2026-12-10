@@ -146,6 +146,7 @@ model Artist {
   emails              String[]        @default([])
   followerCount       Int?
   lastPostAt          DateTime?
+  leadSuppressedAt    DateTime?
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 

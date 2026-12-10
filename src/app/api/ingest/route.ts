@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
-import { LeadIngestService, LeadPayload } from "@/lib/lead-ingest-service";
+import { LeadIngestService, LeadSuppressedError, LeadPayload } from "@/lib/lead-ingest-service";
 
 export async function POST(request: Request) {
   try {
@@ -13,6 +13,9 @@ export async function POST(request: Request) {
       ...result 
     }, { status: 200 });
   } catch (error: any) {
+    if (error instanceof LeadSuppressedError) {
+      return NextResponse.json({ success: true, skipped: true, reason: "Artist is excluded from future leads." });
+    }
     console.error("[INGEST_ROUTE_ERROR]:", error);
     return NextResponse.json({ 
       success: false, 
