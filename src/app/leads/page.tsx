@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { LeadQueue, SkippableLead } from "./LeadQueue";
+import { DeleteLeadButton } from "./DeleteLeadButton";
 import { Prisma, LeadStatus } from "local-prisma-client";
 import { prisma } from "@/lib/prisma";
 import { GlassCard } from "@/components/GlassCard";
@@ -807,6 +808,7 @@ export default async function LeadsPage(props: PageProps) {
                             </button>
                           </form>
                         )}
+                        <DeleteLeadButton leadId={lead.id} artistName={lead.artist.name} />
                         <Link href={`/leads/${lead.id}`}>
                           <NeonButton variant="purple" size="md" className="text-xs! tracking-[0.2em]! font-bold! px-8!">
                             Open Lead →

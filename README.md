@@ -180,6 +180,10 @@ npm run test
 
 ---
 
+## Lead removal
+
+The lead list and detail page offer **Delete** with an artist-specific confirmation. Deleting removes the lead and its drafts, activities, outreach attempts, reply triage, and sequence enrollments through database cascades. Artist profiles, releases, posts, and client projects remain because they can exist independently of a lead. A later discovery import can create a new lead for the same artist. Use **Pause** to keep the lead and its history while hiding it from active views; **Skip** only hides the card in the current browser view.
+
 ## Application Routes
 
 | Route | Description |

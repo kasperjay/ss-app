@@ -139,6 +139,26 @@ export async function updateLeadStatus(state: UpdateStatusState) {
   revalidatePath(`/leads/${state.leadId}`);
 }
 
+export async function deleteLead(leadId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!leadId) return { ok: false, error: "Lead ID is required." };
+
+  // Lead-owned records cascade in the database. Artist data and projects are independent.
+  const { count } = await prisma.lead.deleteMany({ where: { id: leadId } });
+  if (count === 0) return { ok: false, error: "This lead no longer exists." };
+
+  revalidatePath("/leads");
+  revalidatePath("/leads/drafts");
+  revalidatePath("/operations");
+  revalidatePath("/replies");
+  revalidatePath("/sequences");
+  revalidatePath("/calendar");
+  revalidatePath("/KPIs");
+  revalidatePath("/");
+  revalidatePath(`/leads/${leadId}`);
+
+  return { ok: true };
+}
+
 export async function markContacted(state: LeadActionState) {
   const lead = await prisma.lead.findUnique({
     where: { id: state.leadId },

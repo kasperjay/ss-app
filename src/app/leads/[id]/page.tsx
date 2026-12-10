@@ -8,6 +8,7 @@ import { LeadStatus } from "local-prisma-client";
 import DraftCopy from "./DraftCopy";
 import SendMessageModal from "./SendMessageModal";
 import SendCalendarLinkModal from "./SendCalendarLinkModal";
+import { DeleteLeadButton } from "../DeleteLeadButton";
 import { GlassCard } from "@/components/GlassCard";
 import { NeonButton } from "@/components/NeonButton";
 import { StatusPill } from "@/components/StatusPill";
@@ -532,6 +533,8 @@ export default async function LeadDetailPage({ params, searchParams }: LeadDetai
                   artistHandle: lead.artist.instagramHandle,
                 })}
               />
+
+              <DeleteLeadButton leadId={lead.id} artistName={lead.artist.name} fromDetail />
 
               <div className="ml-auto">
                 <StatusPill status={lead.status} />
