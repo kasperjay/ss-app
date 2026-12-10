@@ -190,7 +190,7 @@ The lead list and detail page offer **Delete** with an artist-specific confirmat
 |---|---|
 | `/` | Dashboard |
 | `/leads` | Lead pipeline |
-| `/leads/[id]` | Lead detail view with scoring, drafts, and activity |
+| `/leads/[id]` | Lead detail view with scoring, drafts, activity, and Instagram post previews with up to five caption lines |
 | `/leads/discover` | Search Instagram via Apify or search the next 30 days of 23 active Austin venue sources. Do512 venues run in parallel and read event pages for lineups; Far Out uses its official event feed. Imports bypass Apify discovery and Instagram profile scraping. Empire Control Room & Garage remains excluded because it has closed. |
 | `/projects` | Client project workspace |
 | `/portal/[token]` | Client-facing portal (no auth required) |

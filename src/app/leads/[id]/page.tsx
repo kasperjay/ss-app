@@ -624,7 +624,7 @@ export default async function LeadDetailPage({ params, searchParams }: LeadDetai
                           </div>
                           <div className="p-3 space-y-1">
                             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">{formatRelativeDate(post.postedAt || post.createdAt)}</p>
-                            <p className="text-xs text-white/70 line-clamp-2">{post.caption || "No caption"}</p>
+                            <p className="text-xs text-white/70 line-clamp-5">{post.caption || "No caption"}</p>
                           </div>
                         </a>
                       ))
