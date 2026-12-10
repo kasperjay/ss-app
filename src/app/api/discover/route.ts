@@ -5,6 +5,22 @@ import { ApifyClient } from "apify-client";
 const MAX_CONCURRENT_RUNS = 2;
 const ORG_ACTOR_OWNER = "spectral-soundworks";
 
+let orgDiscoveryLock: Promise<void> = Promise.resolve();
+
+async function withOrgDiscoveryLock<T>(fn: () => Promise<T>): Promise<T> {
+    const previous = orgDiscoveryLock;
+    let release!: () => void;
+    orgDiscoveryLock = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    await previous;
+    try {
+        return await fn();
+    } finally {
+        release();
+    }
+}
+
 async function getActiveRunCount(client: ApifyClient): Promise<number> {
     const result = await client.runs().list({ status: "RUNNING", limit: 20 });
     return result.items.length;
@@ -34,24 +50,38 @@ export async function POST(request: Request) {
 
         const client = new ApifyClient({ token });
 
-        if (isOrgActor) {
-            const activeCount = await getActiveRunCount(client);
-            if (activeCount >= MAX_CONCURRENT_RUNS) {
-                return NextResponse.json(
-                    { error: `Concurrency limit reached (${MAX_CONCURRENT_RUNS} max). ${activeCount} runs are already active. Wait for one to finish and try again.` },
-                    { status: 429 }
-                );
+        const startRun = async () => {
+            if (isOrgActor) {
+                const activeCount = await getActiveRunCount(client);
+                if (activeCount >= MAX_CONCURRENT_RUNS) {
+                    return {
+                        limited: true as const,
+                        activeCount,
+                    };
+                }
             }
+
+            console.log(`[DISCOVER] Starting actor ${actorId} with ${isOrgActor ? "org" : "personal"} credentials`);
+            const run = await client.actor(actorId).start(input);
+            console.log(`[DISCOVER] Run started: ${run.id}`);
+            return {
+                limited: false as const,
+                run,
+            };
+        };
+
+        const outcome = isOrgActor ? await withOrgDiscoveryLock(startRun) : await startRun();
+
+        if (outcome.limited) {
+            return NextResponse.json(
+                { error: `Concurrency limit reached (${MAX_CONCURRENT_RUNS} max). ${outcome.activeCount} runs are already active. Wait for one to finish and try again.` },
+                { status: 429 }
+            );
         }
 
-        console.log(`[DISCOVER] Starting actor ${actorId} with ${isOrgActor ? "org" : "personal"} credentials`);
-
-        const run = await client.actor(actorId).start(input);
-        console.log(`[DISCOVER] Run started: ${run.id}`);
-
         return NextResponse.json({
-            runId: run.id,
-            datasetId: run.defaultDatasetId
+            runId: outcome.run.id,
+            datasetId: outcome.run.defaultDatasetId
         });
     } catch (error: any) {
         console.error("/api/discover error", error);

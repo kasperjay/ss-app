@@ -27,10 +27,15 @@
 
 # debug
 *.log
+*.err
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# root scratch scripts
+/tmp_*.js
+/tmp-*.js
 
 # env files (can opt-in for committing if needed)
 .env*

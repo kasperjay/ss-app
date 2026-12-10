@@ -24,6 +24,20 @@ it("rejects jobs at the concurrency limit", async () => {
     expect((await POST(request())).status).toBe(429);
     expect(mocks.start).not.toHaveBeenCalled();
 });
+it("serializes concurrent org discovery requests so the limit is not exceeded", async () => {
+    let running = 1;
+    mocks.list.mockImplementation(async () => ({ items: Array.from({ length: running }, () => ({})) }));
+    mocks.start.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        running += 1;
+        return { id: `run-${running}`, defaultDatasetId: "dataset-1" };
+    });
+
+    const [res1, res2] = await Promise.all([POST(request()), POST(request())]);
+    expect(res1.status).toBe(200);
+    expect(res2.status).toBe(429);
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+});
 it.each([[42, {}], ["actor", []], ["", {}]])("rejects malformed input", async (actor, input) => {
     expect((await POST(request(actor, input))).status).toBe(400);
     expect(mocks.start).not.toHaveBeenCalled();
