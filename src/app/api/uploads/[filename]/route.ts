@@ -1,10 +1,12 @@
 export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server";
 import { stat, readFile } from "fs/promises";
-import { join } from "path";
-import { existsSync } from "fs";
-
-const UPLOADS_DIR = join(process.cwd(), "public", "uploads");
+import { prisma } from "@/lib/prisma";
+import {
+  checkDeliverableAccess,
+  resolveUploadReadPath,
+  verifyStaffFileAccessToken,
+} from "@/lib/portal-gating";
 
 const MIME_MAP: Record<string, string> = {
   ".wav": "audio/wav",
@@ -24,25 +26,73 @@ const MIME_MAP: Record<string, string> = {
 };
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ filename: string }> }
 ) {
   const { filename } = await params;
 
-  if (!filename || filename.includes("..") || filename.includes("/")) {
+  if (!filename || filename.includes("..") || filename.includes("/") || filename.includes("\\")) {
     return NextResponse.json({ error: "Invalid filename" }, { status: 400 });
   }
 
-  const filePath = join(UPLOADS_DIR, filename);
+  const fileRecord = await prisma.projectFile.findFirst({
+    where: { key: filename },
+    include: {
+      project: {
+        include: {
+          invoice: true,
+        },
+      },
+    },
+  });
 
-  if (!existsSync(filePath)) {
+  if (!fileRecord) {
+    return NextResponse.json({ error: "File not found" }, { status: 404 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const accessToken = searchParams.get("access");
+  const isStaffAuthorized = verifyStaffFileAccessToken(filename, accessToken);
+
+  if (!isStaffAuthorized) {
+    const access = checkDeliverableAccess({
+      fileType: fileRecord.type,
+      isPublic: fileRecord.isPublic,
+      paywallDeliverables: fileRecord.project.paywallDeliverables,
+      invoicePaid: Boolean(fileRecord.project.invoice?.paidAt),
+      invoiceTotalCents: fileRecord.project.invoice?.totalCents ?? 0,
+      rating: fileRecord.project.rating,
+    });
+
+    if (!access.allowed) {
+      const message =
+        access.reason === "PAYWALL_LOCKED"
+          ? "Payment required. Final deliverables are locked behind an unpaid invoice."
+          : access.reason === "RATING_LOCKED"
+            ? "Mandatory rating and feedback required before accessing final deliverables."
+            : "This file is private.";
+      return NextResponse.json(
+        {
+          error: message,
+          reason: access.reason,
+          paywallLocked: access.reason === "PAYWALL_LOCKED",
+          ratingLocked: access.reason === "RATING_LOCKED",
+        },
+        { status: access.status }
+      );
+    }
+  }
+
+  const filePath = resolveUploadReadPath(filename);
+  if (!filePath) {
     return NextResponse.json({ error: "File not found" }, { status: 404 });
   }
 
   try {
     const fileStat = await stat(filePath);
-    const ext = filename.slice(filename.lastIndexOf(".")).toLowerCase();
-    const contentType = MIME_MAP[ext] || "application/octet-stream";
+    const dotIndex = filename.lastIndexOf(".");
+    const ext = dotIndex >= 0 ? filename.slice(dotIndex).toLowerCase() : "";
+    const contentType = fileRecord.mimeType || MIME_MAP[ext] || "application/octet-stream";
 
     const fileBuffer = await readFile(filePath);
 
@@ -51,9 +101,9 @@ export async function GET(
       headers: {
         "Content-Type": contentType,
         "Content-Length": String(fileStat.size),
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": "private, no-cache, no-store, must-revalidate",
         "Accept-Ranges": "bytes",
-        "Content-Disposition": `inline; filename="${encodeURIComponent(filename)}"`,
+        "Content-Disposition": `inline; filename="${encodeURIComponent(fileRecord.name || filename)}"`,
       },
     });
   } catch (error) {

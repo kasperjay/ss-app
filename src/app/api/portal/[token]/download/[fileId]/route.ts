@@ -2,12 +2,9 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { join } from "path";
-import { existsSync } from "fs";
 import { stat, readFile } from "fs/promises";
 import { getOrTranscodeAudio } from "@/lib/audio-transcode";
-
-const UPLOADS_DIR = join(process.cwd(), "public", "uploads");
+import { checkDeliverableAccess, resolveUploadReadPath } from "@/lib/portal-gating";
 
 export async function GET(
   request: Request,
@@ -38,26 +35,27 @@ export async function GET(
 
   const file = project.files[0];
 
-  // Check Dual Gating for DELIVERABLES:
-  if (file.type === "DELIVERABLE") {
-    // Gate 1: Paywall enforcement
-    if (project.paywallDeliverables && project.invoice) {
-      const isPaid = Boolean(project.invoice.paidAt);
-      if (!isPaid && project.invoice.totalCents > 0) {
-        return NextResponse.json(
-          {
-            error: "Payment required. Final deliverables are locked behind an unpaid invoice.",
-            paywallLocked: true,
-            invoiceNumber: project.invoice.invoiceNumber,
-          },
-          { status: 403 }
-        );
-      }
-    }
+  const access = checkDeliverableAccess({
+    fileType: file.type,
+    isPublic: file.isPublic,
+    paywallDeliverables: project.paywallDeliverables,
+    invoicePaid: Boolean(project.invoice?.paidAt),
+    invoiceTotalCents: project.invoice?.totalCents ?? 0,
+    rating: project.rating,
+  });
 
-    // Gate 2: Mandatory Feedback / 0-5 Star Rating enforcement
-    const isRated = project.rating !== null && project.rating >= 0 && project.rating <= 5;
-    if (!isRated) {
+  if (!access.allowed) {
+    if (access.reason === "PAYWALL_LOCKED") {
+      return NextResponse.json(
+        {
+          error: "Payment required. Final deliverables are locked behind an unpaid invoice.",
+          paywallLocked: true,
+          invoiceNumber: project.invoice?.invoiceNumber,
+        },
+        { status: 403 }
+      );
+    }
+    if (access.reason === "RATING_LOCKED") {
       return NextResponse.json(
         {
           error: "Mandatory rating and feedback required before accessing final deliverables.",
@@ -66,10 +64,11 @@ export async function GET(
         { status: 403 }
       );
     }
+    return NextResponse.json({ error: "This file is private." }, { status: 403 });
   }
 
-  const sourcePath = join(UPLOADS_DIR, file.key);
-  if (!existsSync(sourcePath)) {
+  const sourcePath = resolveUploadReadPath(file.key);
+  if (!sourcePath) {
     return NextResponse.json({ error: "Underlying file not found on disk" }, { status: 404 });
   }
 

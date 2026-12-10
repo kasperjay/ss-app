@@ -3,6 +3,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { project: { findUnique: vi.fn() }, pro
 vi.mock("fs/promises", () => ({ mkdir: vi.fn(), writeFile: vi.fn(), unlink: vi.fn() }));
 import { prisma } from "@/lib/prisma";
 import { writeFile, unlink } from "fs/promises";
+import { MAX_UPLOAD_BYTES } from "@/lib/portal-gating";
 import { POST } from "./route";
 function request(file: File | string = new File(["audio"], "song.wav"), type = "WORKING") {
     const body = new FormData();
@@ -21,6 +22,20 @@ it.each([["text", "WORKING"], [new File(["a"], "a.wav"), "INVALID"]])("rejects i
     expect((await POST(request(file, type))).status).toBe(400);
     expect(writeFile).not.toHaveBeenCalled();
 });
+it("rejects files exceeding the studio upload size cap", async () => {
+    const oversized = new File(["audio"], "huge.wav", { type: "audio/wav" });
+    const formData = new FormData();
+    formData.set("file", oversized);
+    formData.set("type", "WORKING");
+    formData.set("projectId", "project-1");
+    Object.defineProperty(oversized, "size", { value: MAX_UPLOAD_BYTES + 1 });
+    const req = new Request("http://localhost/api/upload", { method: "POST" });
+    vi.spyOn(req, "formData").mockResolvedValue({
+        get: (key: string) => (key === "file" ? oversized : formData.get(key)),
+    } as unknown as FormData);
+    expect((await POST(req)).status).toBe(413);
+    expect(writeFile).not.toHaveBeenCalled();
+});
 it("rejects missing projects before writing files", async () => {
     vi.mocked(prisma.project.findUnique).mockResolvedValue(null);
     expect((await POST(request())).status).toBe(404);
@@ -31,12 +46,14 @@ it("removes the disk file when metadata cannot be saved", async () => {
     expect((await POST(request())).status).toBe(500);
     expect(unlink).toHaveBeenCalledWith(vi.mocked(writeFile).mock.calls[0][0]);
 });
-it("preserves successful uploads and assigns distinct keys", async () => {
+it("preserves successful uploads in private storage with gated URLs and distinct keys", async () => {
     expect((await POST(request())).status).toBe(200);
     expect((await POST(request())).status).toBe(200);
     const calls = vi.mocked(writeFile).mock.calls;
     expect(calls[0][0]).not.toBe(calls[1][0]);
+    expect(String(calls[0][0])).not.toContain("/public/uploads");
     expect(calls[0][2]).toEqual({ flag: "wx" });
+    expect(vi.mocked(prisma.projectFile.create).mock.calls[0][0].data.url).toMatch(/^\/api\/uploads\//);
     expect(unlink).not.toHaveBeenCalled();
 });
 it("does not delete existing files when the exclusive write fails", async () => {

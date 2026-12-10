@@ -17,6 +17,7 @@ import AudioPlayer from "../components/AudioPlayer";
 import { addProjectFeedback } from "../actions";
 import { centsToCurrency } from "@/lib/invoice";
 import { prisma } from "@/lib/prisma";
+import { createStaffFileAccessToken } from "@/lib/portal-gating";
 
 export default async function ProjectDetailPage({
   params,
@@ -169,7 +170,7 @@ export default async function ProjectDetailPage({
                         <div className="min-w-0">
                           <div className="flex items-center gap-4 mb-2">
                             <a
-                              href={`/api/uploads/${file.key}`}
+                              href={`/api/uploads/${file.key}?access=${createStaffFileAccessToken(file.key)}`}
                               download={file.name}
                               className="font-bold text-lg text-white group-hover/file:text-accent transition-colors truncate tracking-tighter hover:underline"
                             >
@@ -188,7 +189,7 @@ export default async function ProjectDetailPage({
                       </div>
                       <div className="flex items-center gap-2">
                         <a
-                          href={`/api/uploads/${file.key}`}
+                          href={`/api/uploads/${file.key}?access=${createStaffFileAccessToken(file.key)}`}
                           download={file.name}
                           className="flex items-center gap-2 text-xs font-bold text-accent bg-accent/10 hover:bg-accent/20 border border-accent/20 rounded-xl px-4 py-2 uppercase tracking-widest transition-all"
                           title={`Download ${file.name}`}
@@ -209,7 +210,7 @@ export default async function ProjectDetailPage({
                     </div>
                     {file.mimeType.startsWith("audio/") && (
                         <AudioPlayer
-                            fileUrl={`/api/uploads/${file.key}`}
+                            fileUrl={`/api/uploads/${file.key}?access=${createStaffFileAccessToken(file.key)}`}
                             fileId={file.id}
                             projectId={project.id}
                             feedbacks={project.feedbacks
@@ -255,7 +256,7 @@ export default async function ProjectDetailPage({
                         <div className="min-w-0">
                           <div className="flex items-center gap-3 mb-1">
                             <a
-                              href={`/api/uploads/${file.key}`}
+                              href={`/api/uploads/${file.key}?access=${createStaffFileAccessToken(file.key)}`}
                               download={file.name}
                               className="font-bold text-sm text-white/90 truncate tracking-tight hover:text-accent hover:underline transition-colors"
                             >
@@ -272,7 +273,7 @@ export default async function ProjectDetailPage({
                       </div>
                       <div className="flex items-center gap-2">
                         <a
-                          href={`/api/uploads/${file.key}`}
+                          href={`/api/uploads/${file.key}?access=${createStaffFileAccessToken(file.key)}`}
                           download={file.name}
                           className="flex items-center gap-2 text-xs font-bold text-white/50 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl px-4 py-2 uppercase tracking-widest transition-all"
                           title={`Download ${file.name}`}
@@ -293,7 +294,7 @@ export default async function ProjectDetailPage({
                     </div>
                     {file.mimeType.startsWith("audio/") && (
                         <AudioPlayer
-                            fileUrl={`/api/uploads/${file.key}`}
+                            fileUrl={`/api/uploads/${file.key}?access=${createStaffFileAccessToken(file.key)}`}
                             fileId={file.id}
                             projectId={project.id}
                             feedbacks={project.feedbacks

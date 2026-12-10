@@ -331,8 +331,8 @@ export default function DeliverablesDownloadHub({
                   </div>
                 </GlassCard>
 
-                {/* Audio Player is NOT nested inside an <a> tag! */}
-                {file.mimeType.startsWith("audio/") && (
+                {/* Audio Player is NOT nested inside an <a> tag, and only mounts once deliverables are unlocked */}
+                {isFullyUnlocked && file.mimeType.startsWith("audio/") && (
                   <AudioPlayer
                     fileUrl={`/api/uploads/${file.key}`}
                     fileId={file.id}

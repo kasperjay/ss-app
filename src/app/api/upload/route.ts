@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { writeFile, mkdir, unlink } from "fs/promises";
 import { join } from "path";
 import { prisma } from "@/lib/prisma";
+import { getPrivateUploadsDir, MAX_UPLOAD_BYTES } from "@/lib/portal-gating";
 
 export async function POST(request: Request) {
     let writtenPath: string | undefined;
@@ -20,12 +21,19 @@ export async function POST(request: Request) {
             );
         }
 
+        if (file.size > MAX_UPLOAD_BYTES) {
+            return NextResponse.json(
+                { error: `File exceeds maximum upload size of ${Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))} MB` },
+                { status: 413 }
+            );
+        }
+
         const project = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } });
         if (!project) {
             return NextResponse.json({ error: "Project not found" }, { status: 404 });
         }
 
-        const uploadsDir = join(process.cwd(), "public", "uploads");
+        const uploadsDir = getPrivateUploadsDir();
         await mkdir(uploadsDir, { recursive: true });
 
         const buffer = Buffer.from(await file.arrayBuffer());
@@ -35,13 +43,13 @@ export async function POST(request: Request) {
         await writeFile(filePath, buffer, { flag: "wx" });
         writtenPath = filePath;
 
-        const publicUrl = `/uploads/${uniqueKey}`;
+        const gatedUrl = `/api/uploads/${uniqueKey}`;
 
         const newFile = await prisma.projectFile.create({
             data: {
                 projectId,
                 name: file.name,
-                url: publicUrl,
+                url: gatedUrl,
                 key: uniqueKey,
                 size: file.size,
                 mimeType: file.type,
