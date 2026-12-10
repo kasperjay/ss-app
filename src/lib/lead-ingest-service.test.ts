@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LeadIngestService, LeadPayload } from './lead-ingest-service';
 import { prisma } from './prisma';
+import { LeadEnrichmentService } from './lead-enrichment-service';
 
 vi.mock('./prisma', () => ({
   prisma: {
     artist: {
       findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       create: vi.fn(),
       update: vi.fn(),
     },
@@ -36,8 +38,10 @@ describe('LeadIngestService', () => {
   let service: LeadIngestService;
 
   beforeEach(() => {
-    service = new LeadIngestService();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
+    (prisma.artist.findMany as any).mockResolvedValue([]);
+    service = new LeadIngestService();
   });
 
   it('should throw error if artist name is missing', async () => {
@@ -61,10 +65,11 @@ describe('LeadIngestService', () => {
   });
 
   it('skips a deleted artist when rediscovered without creating another lead', async () => {
-    (prisma.artist.findFirst as any).mockResolvedValueOnce({
-      id: 'artist-123',
-      leadSuppressedAt: new Date(),
-    });
+    (prisma.artist.findMany as any).mockResolvedValueOnce([{
+      name: 'Test Artist',
+      instagramHandle: 'testartist',
+      spotifyArtistId: null,
+    }]);
 
     await expect(service.ingestLead({
       isDiscoveryImport: true,
@@ -72,10 +77,54 @@ describe('LeadIngestService', () => {
       lead: { status: 'NEW' },
     })).rejects.toThrow('permanently deleted');
 
-    expect(prisma.artist.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+    expect(prisma.artist.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ leadSuppressedAt: { not: null } }),
     }));
     expect(prisma.lead.create).not.toHaveBeenCalled();
     expect(prisma.artist.update).not.toHaveBeenCalled();
+  });
+
+  it('blocks a renamed artist when the Instagram handle matches', async () => {
+    (prisma.artist.findMany as any).mockResolvedValueOnce([{
+      name: 'Former Name', instagramHandle: 'sameband', spotifyArtistId: null,
+    }]);
+    await expect(service.ingestLead({ artist: { name: 'New Name', instagramHandle: '@SameBand' } }))
+      .rejects.toThrow('permanently deleted');
+    expect(prisma.lead.create).not.toHaveBeenCalled();
+  });
+
+  it('blocks rediscovery when enrichment reveals the deleted artist Spotify ID', async () => {
+    (prisma.artist.findMany as any)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{
+        name: 'Old Name', instagramHandle: null, spotifyArtistId: 'spotify-123',
+      }]);
+    vi.spyOn(LeadEnrichmentService.prototype, 'enrich').mockResolvedValue({
+      instagramHandle: null, spotifyArtistId: 'spotify-123',
+    } as any);
+    await expect(service.ingestLead({ artist: { name: 'New Name' } }))
+      .rejects.toThrow('permanently deleted');
+    expect(prisma.artist.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.artist.create).not.toHaveBeenCalled();
+    expect(prisma.lead.create).not.toHaveBeenCalled();
+  });
+
+  it('does not suppress a distinct artist with the same name and a different handle', async () => {
+    (prisma.artist.findMany as any).mockResolvedValue([{
+      name: 'Shared Name', instagramHandle: 'firstband', spotifyArtistId: null,
+    }]);
+    (prisma.artist.findFirst as any).mockResolvedValue(null);
+    (prisma.artist.create as any).mockResolvedValue({ id: 'second-artist' });
+    (prisma.lead.findFirst as any).mockResolvedValue(null);
+    (prisma.lead.create as any).mockResolvedValue({ id: 'second-lead' });
+    vi.spyOn(LeadEnrichmentService.prototype, 'enrich').mockResolvedValue({
+      instagramHandle: null, spotifyArtistId: null,
+    } as any);
+
+    const result = await service.ingestLead({
+      artist: { name: 'Shared Name', instagramHandle: 'secondband' },
+      skipApifyDiscovery: true, skipInstagramFetch: true, skipSpotifyFetch: true,
+    });
+    expect(result).toEqual({ artistId: 'second-artist', leadId: 'second-lead' });
   });
 });

@@ -3357,6 +3357,7 @@ export namespace Prisma {
     bio: string | null
     followerCount: number | null
     lastPostAt: Date | null
+    leadSuppressedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -3382,6 +3383,7 @@ export namespace Prisma {
     bio: string | null
     followerCount: number | null
     lastPostAt: Date | null
+    leadSuppressedAt: Date | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -3409,6 +3411,7 @@ export namespace Prisma {
     emails: number
     followerCount: number
     lastPostAt: number
+    leadSuppressedAt: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -3444,6 +3447,7 @@ export namespace Prisma {
     bio?: true
     followerCount?: true
     lastPostAt?: true
+    leadSuppressedAt?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -3469,6 +3473,7 @@ export namespace Prisma {
     bio?: true
     followerCount?: true
     lastPostAt?: true
+    leadSuppressedAt?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -3496,6 +3501,7 @@ export namespace Prisma {
     emails?: true
     followerCount?: true
     lastPostAt?: true
+    leadSuppressedAt?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -3610,6 +3616,7 @@ export namespace Prisma {
     emails: string[]
     followerCount: number | null
     lastPostAt: Date | null
+    leadSuppressedAt: Date | null
     createdAt: Date
     updatedAt: Date
     _count: ArtistCountAggregateOutputType | null
@@ -3656,6 +3663,7 @@ export namespace Prisma {
     emails?: boolean
     followerCount?: boolean
     lastPostAt?: boolean
+    leadSuppressedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     leads?: boolean | Artist$leadsArgs<ExtArgs>
@@ -3691,6 +3699,7 @@ export namespace Prisma {
     emails?: boolean
     followerCount?: boolean
     lastPostAt?: boolean
+    leadSuppressedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["artist"]>
@@ -3718,6 +3727,7 @@ export namespace Prisma {
     emails?: boolean
     followerCount?: boolean
     lastPostAt?: boolean
+    leadSuppressedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["artist"]>
@@ -3745,11 +3755,12 @@ export namespace Prisma {
     emails?: boolean
     followerCount?: boolean
     lastPostAt?: boolean
+    leadSuppressedAt?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type ArtistOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "instagramHandle" | "instagramProfileUrl" | "instagramProfileImageUrl" | "spotifyArtistId" | "spotifyArtistUrl" | "spotifyImageUrl" | "spotifyAccent" | "spotifyAccentStrong" | "spotifyHighlight" | "officialSiteUrl" | "location" | "city" | "state" | "country" | "genre" | "tags" | "bio" | "emails" | "followerCount" | "lastPostAt" | "createdAt" | "updatedAt", ExtArgs["result"]["artist"]>
+  export type ArtistOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "name" | "instagramHandle" | "instagramProfileUrl" | "instagramProfileImageUrl" | "spotifyArtistId" | "spotifyArtistUrl" | "spotifyImageUrl" | "spotifyAccent" | "spotifyAccentStrong" | "spotifyHighlight" | "officialSiteUrl" | "location" | "city" | "state" | "country" | "genre" | "tags" | "bio" | "emails" | "followerCount" | "lastPostAt" | "leadSuppressedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["artist"]>
   export type ArtistInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     leads?: boolean | Artist$leadsArgs<ExtArgs>
     releases?: boolean | Artist$releasesArgs<ExtArgs>
@@ -3797,6 +3808,7 @@ export namespace Prisma {
       emails: string[]
       followerCount: number | null
       lastPostAt: Date | null
+      leadSuppressedAt: Date | null
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["artist"]>
@@ -4251,6 +4263,7 @@ export namespace Prisma {
     readonly emails: FieldRef<"Artist", 'String[]'>
     readonly followerCount: FieldRef<"Artist", 'Int'>
     readonly lastPostAt: FieldRef<"Artist", 'DateTime'>
+    readonly leadSuppressedAt: FieldRef<"Artist", 'DateTime'>
     readonly createdAt: FieldRef<"Artist", 'DateTime'>
     readonly updatedAt: FieldRef<"Artist", 'DateTime'>
   }
@@ -28257,6 +28270,7 @@ export namespace Prisma {
     emails: 'emails',
     followerCount: 'followerCount',
     lastPostAt: 'lastPostAt',
+    leadSuppressedAt: 'leadSuppressedAt',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -29009,6 +29023,7 @@ export namespace Prisma {
     emails?: StringNullableListFilter<"Artist">
     followerCount?: IntNullableFilter<"Artist"> | number | null
     lastPostAt?: DateTimeNullableFilter<"Artist"> | Date | string | null
+    leadSuppressedAt?: DateTimeNullableFilter<"Artist"> | Date | string | null
     createdAt?: DateTimeFilter<"Artist"> | Date | string
     updatedAt?: DateTimeFilter<"Artist"> | Date | string
     leads?: LeadListRelationFilter
@@ -29043,6 +29058,7 @@ export namespace Prisma {
     emails?: SortOrder
     followerCount?: SortOrderInput | SortOrder
     lastPostAt?: SortOrderInput | SortOrder
+    leadSuppressedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     leads?: LeadOrderByRelationAggregateInput
@@ -29080,6 +29096,7 @@ export namespace Prisma {
     emails?: StringNullableListFilter<"Artist">
     followerCount?: IntNullableFilter<"Artist"> | number | null
     lastPostAt?: DateTimeNullableFilter<"Artist"> | Date | string | null
+    leadSuppressedAt?: DateTimeNullableFilter<"Artist"> | Date | string | null
     createdAt?: DateTimeFilter<"Artist"> | Date | string
     updatedAt?: DateTimeFilter<"Artist"> | Date | string
     leads?: LeadListRelationFilter
@@ -29114,6 +29131,7 @@ export namespace Prisma {
     emails?: SortOrder
     followerCount?: SortOrderInput | SortOrder
     lastPostAt?: SortOrderInput | SortOrder
+    leadSuppressedAt?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: ArtistCountOrderByAggregateInput
@@ -29149,6 +29167,7 @@ export namespace Prisma {
     emails?: StringNullableListFilter<"Artist">
     followerCount?: IntNullableWithAggregatesFilter<"Artist"> | number | null
     lastPostAt?: DateTimeNullableWithAggregatesFilter<"Artist"> | Date | string | null
+    leadSuppressedAt?: DateTimeNullableWithAggregatesFilter<"Artist"> | Date | string | null
     createdAt?: DateTimeWithAggregatesFilter<"Artist"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Artist"> | Date | string
   }
@@ -30925,6 +30944,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadCreateNestedManyWithoutArtistInput
@@ -30959,6 +30979,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadUncheckedCreateNestedManyWithoutArtistInput
@@ -30993,6 +31014,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUpdateManyWithoutArtistNestedInput
@@ -31027,6 +31049,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUncheckedUpdateManyWithoutArtistNestedInput
@@ -31061,6 +31084,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -31088,6 +31112,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -31115,6 +31140,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -33237,6 +33263,7 @@ export namespace Prisma {
     emails?: SortOrder
     followerCount?: SortOrder
     lastPostAt?: SortOrder
+    leadSuppressedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -33266,6 +33293,7 @@ export namespace Prisma {
     bio?: SortOrder
     followerCount?: SortOrder
     lastPostAt?: SortOrder
+    leadSuppressedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -33291,6 +33319,7 @@ export namespace Prisma {
     bio?: SortOrder
     followerCount?: SortOrder
     lastPostAt?: SortOrder
+    leadSuppressedAt?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -37477,6 +37506,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     releases?: ReleaseCreateNestedManyWithoutArtistInput
@@ -37510,6 +37540,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     releases?: ReleaseUncheckedCreateNestedManyWithoutArtistInput
@@ -37713,6 +37744,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     releases?: ReleaseUpdateManyWithoutArtistNestedInput
@@ -37746,6 +37778,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     releases?: ReleaseUncheckedUpdateManyWithoutArtistNestedInput
@@ -37930,6 +37963,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadCreateNestedManyWithoutArtistInput
@@ -37963,6 +37997,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadUncheckedCreateNestedManyWithoutArtistInput
@@ -38045,6 +38080,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUpdateManyWithoutArtistNestedInput
@@ -38078,6 +38114,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUncheckedUpdateManyWithoutArtistNestedInput
@@ -38218,6 +38255,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadCreateNestedManyWithoutArtistInput
@@ -38251,6 +38289,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadUncheckedCreateNestedManyWithoutArtistInput
@@ -38300,6 +38339,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUpdateManyWithoutArtistNestedInput
@@ -38333,6 +38373,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUncheckedUpdateManyWithoutArtistNestedInput
@@ -38634,6 +38675,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadCreateNestedManyWithoutArtistInput
@@ -38667,6 +38709,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadUncheckedCreateNestedManyWithoutArtistInput
@@ -38889,6 +38932,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUpdateManyWithoutArtistNestedInput
@@ -38922,6 +38966,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUncheckedUpdateManyWithoutArtistNestedInput
@@ -39987,6 +40032,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadCreateNestedManyWithoutArtistInput
@@ -40020,6 +40066,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadUncheckedCreateNestedManyWithoutArtistInput
@@ -40069,6 +40116,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUpdateManyWithoutArtistNestedInput
@@ -40102,6 +40150,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUncheckedUpdateManyWithoutArtistNestedInput
@@ -40135,6 +40184,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadCreateNestedManyWithoutArtistInput
@@ -40168,6 +40218,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadUncheckedCreateNestedManyWithoutArtistInput
@@ -40206,6 +40257,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadCreateNestedManyWithoutArtistInput
@@ -40239,6 +40291,7 @@ export namespace Prisma {
     emails?: ArtistCreateemailsInput | string[]
     followerCount?: number | null
     lastPostAt?: Date | string | null
+    leadSuppressedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     leads?: LeadUncheckedCreateNestedManyWithoutArtistInput
@@ -40288,6 +40341,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUpdateManyWithoutArtistNestedInput
@@ -40321,6 +40375,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUncheckedUpdateManyWithoutArtistNestedInput
@@ -40365,6 +40420,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUpdateManyWithoutArtistNestedInput
@@ -40398,6 +40454,7 @@ export namespace Prisma {
     emails?: ArtistUpdateemailsInput | string[]
     followerCount?: NullableIntFieldUpdateOperationsInput | number | null
     lastPostAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    leadSuppressedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     leads?: LeadUncheckedUpdateManyWithoutArtistNestedInput

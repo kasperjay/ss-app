@@ -143,6 +143,7 @@ exports.Prisma.ArtistScalarFieldEnum = {
   emails: 'emails',
   followerCount: 'followerCount',
   lastPostAt: 'lastPostAt',
+  leadSuppressedAt: 'leadSuppressedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };

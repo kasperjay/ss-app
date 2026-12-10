@@ -113,19 +113,9 @@ export class LeadIngestService {
     try {
       logger.info(`[LeadIngestService] Starting ingestion for artist: ${name}`);
 
-      const handle = payload.artist.instagramHandle?.replace(/^@/, "") || null;
-      const suppressed = await prisma.artist.findFirst({
-        where: {
-          leadSuppressedAt: { not: null },
-          OR: [
-            { name: { equals: name, mode: "insensitive" } },
-            ...(handle ? [{ instagramHandle: { equals: handle, mode: "insensitive" as const } }] : []),
-            ...(payload.artist.spotifyArtistId ? [{ spotifyArtistId: payload.artist.spotifyArtistId }] : []),
-          ],
-        },
-        select: { id: true },
-      });
-      if (suppressed) throw new LeadSuppressedError(name);
+      if (await this.isSuppressed(name, payload.artist.instagramHandle, payload.artist.spotifyArtistId)) {
+        throw new LeadSuppressedError(name);
+      }
 
       const enrichment = await this.enrichmentService.enrich(name, {
         instagramHandle: payload.artist.instagramHandle,
@@ -134,6 +124,12 @@ export class LeadIngestService {
         skipInstagramFetch: payload.skipInstagramFetch,
         skipSpotifyFetch: payload.skipSpotifyFetch,
       });
+
+      // An identifier discovered during enrichment may reveal a suppressed artist
+      // whose incoming name has changed.
+      if (await this.isSuppressed(name, enrichment.instagramHandle ?? payload.artist.instagramHandle, enrichment.spotifyArtistId ?? payload.artist.spotifyArtistId)) {
+        throw new LeadSuppressedError(name);
+      }
 
       const context: IngestContext = { enrichment };
       const artist = await this.resolveArtist(name, payload, context);
@@ -163,6 +159,31 @@ export class LeadIngestService {
     }
   }
 
+  private async isSuppressed(name: string, incomingHandle?: string | null, spotifyArtistId?: string | null) {
+    const handle = incomingHandle?.trim().replace(/^@/, "").toLowerCase() || null;
+    const candidates = await prisma.artist.findMany({
+      where: {
+        leadSuppressedAt: { not: null },
+        OR: [
+          { name: { equals: name, mode: "insensitive" } },
+          ...(handle ? [{ instagramHandle: { equals: handle, mode: "insensitive" as const } }] : []),
+          ...(spotifyArtistId ? [{ spotifyArtistId }] : []),
+        ],
+      },
+      select: { name: true, instagramHandle: true, spotifyArtistId: true },
+    });
+
+    return candidates.some(candidate => {
+      if (handle && candidate.instagramHandle?.toLowerCase() === handle) return true;
+      if (spotifyArtistId && candidate.spotifyArtistId === spotifyArtistId) return true;
+      if (candidate.name.toLowerCase() !== name.toLowerCase()) return false;
+      // A shared name is not enough to suppress two artists with conflicting IDs.
+      if (handle && candidate.instagramHandle && candidate.instagramHandle.toLowerCase() !== handle) return false;
+      if (spotifyArtistId && candidate.spotifyArtistId && candidate.spotifyArtistId !== spotifyArtistId) return false;
+      return true;
+    });
+  }
+
   private async resolveArtist(name: string, payload: LeadPayload, context: IngestContext) {
     const { enrichment } = context;
     const {
@@ -186,13 +207,13 @@ export class LeadIngestService {
       lastPostAt,
     } = payload.artist;
 
-    const instagramHandle = enrichment.instagramHandle;
-    const resolvedSpotifyArtistId = enrichment.spotifyArtistId;
+    const instagramHandle = enrichment.instagramHandle ?? payload.artist.instagramHandle?.replace(/^@/, "") ?? null;
+    const resolvedSpotifyArtistId = enrichment.spotifyArtistId ?? payload.artist.spotifyArtistId ?? null;
 
     const artistMatchers = [] as Array<Record<string, unknown>>;
-    if (instagramHandle) artistMatchers.push({ instagramHandle });
+    if (instagramHandle) artistMatchers.push({ instagramHandle: { equals: instagramHandle, mode: "insensitive" } });
     if (resolvedSpotifyArtistId) artistMatchers.push({ spotifyArtistId: resolvedSpotifyArtistId });
-    artistMatchers.push({ name, city: city ?? undefined, state: state ?? undefined });
+    if (!artistMatchers.length) artistMatchers.push({ name: { equals: name, mode: "insensitive" }, city: city ?? undefined, state: state ?? undefined });
 
     const existingArtist = await prisma.artist.findFirst({
       where: { OR: artistMatchers },
